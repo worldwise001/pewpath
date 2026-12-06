@@ -11,6 +11,8 @@ pewpath does no I/O and keeps no state. It never fetches, stores or refreshes an
 | `datasets.from_peeringdb(fac_rows, netfac_rows, ix_rows=None, ixfac_rows=None)` | Facility rows (`fac`) and which networks are present in them (`netfac`); `ix` and `ixfac` for exchange names | PeeringDB `fac`, `netfac`, `ix`, `ixfac` | Weeks to months | A missing or closed site. A facility is where a network is present, not where an IP is. |
 | `datasets.exchanges_from_peeringdb(ix_rows, ixlan_rows, ixpfx_rows, netixlan_rows)` | Exchanges, their peering LAN prefixes and member ports | PeeringDB `ix`, `ixlan`, `ixpfx`, `netixlan` | Weeks | A new or renumbered exchange is not recognised, so its ports look like plain addresses. |
 | `datasets.from_cloud_ranges(provider, payload)` | A provider's published IP ranges | AWS, Google Cloud, Oracle JSON; DigitalOcean and Linode geofeeds (URLs in `pewpath/cloud.py`) | Daily to weekly | New ranges are missed, and moved ones point at the old region. |
+| `datasets.from_tor_exit_list`, `from_onionoo`, `from_mullvad_relays`, `from_cidr_list(...)` | Tor exit and relay lists, VPN/proxy ranges, blocklists (bulk downloads only) | Tor Project bulk exit list, Onionoo, Mullvad's public relay list, VPN range and FireHOL netset files (check each list's licence) | Hours (Tor, Mullvad) to days | A recycled address is wrongly tagged. Replace the whole set on each refresh and drop a list that has not refreshed within a few times its TTL. |
+| `datasets.networks_from_peeringdb(net_rows)` | `info_type` per ASN | PeeringDB `net` | Months | A slightly old self-declared type. |
 | `describe_ip(ip, ..., data=Bundle(...))` | The datasets above, plus your own `asn`, `as_name`, reverse DNS and GeoIP per address | All of the above | As each dataset | Facts it cannot support are absent; stale ones lower accuracy but never raise confidence. |
 | `refine_hop_geo`, `placed_path`, `corroborate_geo` (each hop's `geo`) | Your own GeoIP lookup per hop: `lat`, `lon`, `radius`, `cc`, optionally `asn` and `geo_votes` | MaxMind GeoLite2 or another database, [MaxMind docs](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data) | Databases update about weekly | Resold IPv4 space makes old fixes wrong. pewpath treats GeoIP as a hint (`geo_conf`). |
 | `drop_impossible_geo`, `placed_path` (each hop's `rtt`) | Round-trip time in ms from your traceroute | Measured per trace | Every trace | Nothing to refresh. Use a fresh trace. |
@@ -21,9 +23,10 @@ Hop `name` and `asn` come from your own reverse DNS and IP-to-ASN lookups. Those
 
 - Keep a **fetched-at timestamp per source**. Store it next to the data.
 - **Refresh when it is older than 7 days.** Check at startup and from a timer. A check that finds nothing due costs nothing.
-- **Keep serving the stale copy if a refresh fails.** Never drop data because the network was down. Show its age to the user.
+- **Fast-changing lists need a shorter TTL and an expiry.** Tor and VPN addresses are recycled, so refresh them every few hours, replace the old set on success, and stop using a list that has failed to refresh for about three times its TTL.
+- **Keep serving the stale copy if a refresh fails** (for slow data). Never drop data because the network was down. Show its age to the user.
 - **Store the raw payload**, not only the built object. After a pewpath upgrade, rebuild the dataset from the stored rows without refetching.
-- **Be gentle with free APIs.** Space requests out (a couple of seconds), fetch one source at a time, send a `User-Agent` that names you, and ask for only the fields you need.
+- **Be gentle with free APIs.** Fetch bulk lists, never single addresses: a per-IP query (a DNS blocklist, a reputation API) tells a third party every address you look at. Space requests out (a couple of seconds), fetch one source at a time, send a `User-Agent` that names you, and ask for only the fields you need.
 - **Back off on failure.** Double the wait after each error (minutes up to hours) and honour `Retry-After` on a 429. Never retry in a tight loop.
 - Add a random delay at startup so many restarts do not hit the service together.
 

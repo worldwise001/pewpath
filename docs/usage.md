@@ -105,8 +105,13 @@ Every fact is `{"value", "confidence", "how"}` with `confidence` `"high"`, `"med
 | `provider` | published ranges, then the origin ASN (a public table in `hints.json`: sibling ASNs such as AWS 16509 and 14618 are one provider), then `as_name`, then reverse DNS patterns | high for ranges and ASN, medium for names; lower when sources disagree |
 | `cloud` | published ranges: provider, service, region (a CDN range has no place) | high |
 | `exchange` | the address is in a peering LAN prefix: exact. With only `asn` and `prev_asn`: exchanges both belong to | high / low |
+| `anonymizer` | `{kind, name?}` from lists you pass in: Tor exit or relay (high), VPN or proxy list (medium). A hosting provider alone gives `kind: hosting` (low), worded "datacenter address": it says nothing about VPN use | high / medium / low |
+| `reputation` | the blocklists that list the address, most severe first, each `{name, level, kind}`; "listed", not "malicious" (false positives, shared addresses, stale entries) | medium |
+| `network_type` | `value` is `residential`, `mobile`, `datacenter`, `other` or `unknown` (absent), `detail` says more. Evidence: Tor/VPN lists and cloud ranges, the hosting flag in the provider table, mobile carrier ASNs and reverse DNS, PeeringDB `info_type`, consumer-style reverse DNS. An access ISP alone is `residential` at low confidence, "residential or business access". Mobile is capped at medium (shared, rotating addresses) | see rules |
 | `place` | router name, exchange, cloud region, your hints or GeoIP, with the usual [`geo_conf`](#geoip-is-a-hint-not-a-fact) rules | as `geo_conf`; country-only GeoIP gives just `cc` |
 | `datacenter` | a list of PeeringDB facilities of the provider's ASNs, nearest first, near the place and within the round-trip bound | medium at best; low with more than three or a weak GeoIP hint |
+
+`network_type` is the headline: a Tor exit or VPN in an access ISP is `datacenter` (not a home connection), mobile and residential need reverse-DNS or carrier evidence for medium, and an access ISP's ASN alone stays low because those networks carry both home and business lines. `100.64.0.0/10` is shared address space (carrier-grade NAT), never a public address, so it is not a signal here.
 
 Two limits to keep in mind. GeoIP is a weak hint: it is often stale, and IPv4 space is resold. A round-trip time only bounds distance from where it was measured, so it needs `origin` and never places an address by itself. Presence in a facility does not prove an address is there, so `datacenter` is a candidate list, and it is omitted when neither a place nor a round-trip bound narrows it.
 
