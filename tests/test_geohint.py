@@ -41,6 +41,12 @@ class HostnameTest(unittest.TestCase):
         self.assertEqual(self.city("core1.fra1.he.net"), "Frankfurt")
         self.assertIsNone(self.city("ash1.example.net"))
 
+    def test_akamai_fabric_site_is_the_label_before_fab(self):
+        # tor02 is a top-of-rack switch in the tyo02 site, not Toronto
+        self.assertEqual(self.city("lo1.r20b.tor02.tyo02.fab.netarch.akamai.com"), "Tokyo")
+        self.assertEqual(self.city("lo1.r01.stem01.tyo02.fab.netarch.akamai.com"), "Tokyo")
+        self.assertEqual(self.city("ae12.r02.border.yto01.sdn.netarch.akamai.com"), "Toronto")   # other Akamai names are unchanged
+
     def test_registrable_domain_ignored_and_misc(self):
         self.assertIsNone(self.city("www.paris.com"))   # the domain itself says nothing about location
         self.assertEqual(from_hostname(""), (None, None))

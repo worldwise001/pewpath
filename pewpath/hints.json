@@ -35,6 +35,11 @@
   },
   "hostname": [
     {
+      "note": "Akamai fabric routers: <device>.<rack>.<site>.fab.netarch.akamai.com. The site (tyo02) is the airport code; tor02 is a top-of-rack switch, not Toronto",
+      "pattern": "\\.([a-z]{3})\\d+\\.fab\\.netarch\\.akamai\\.com$",
+      "iata": 1
+    },
+    {
       "note": "Tailscale DERP relays: derpN = region N (login.tailscale.com/derpmap/default)",
       "pattern": "^derp(\\d+)[a-z]?\\.tailscale\\.com$",
       "map": {"1": "New York", "2": "San Francisco", "3": "Singapore", "4": "Frankfurt", "5": "Sydney",
