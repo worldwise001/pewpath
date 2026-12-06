@@ -60,6 +60,10 @@ def refine_hop_geo(hop, hints=None):
 FIBER_KM_PER_MS = 200   # light in fibre, one way; the round trip never beats it, so this bound is safe
 
 
+def _plain_geoip(hop):
+    return hop.get("geo_src") in (None, "geoip") and hop["geo"].get("loc_src") not in TRUSTED_SRC
+
+
 def drop_impossible_geo(hops, slack_km=100):
     """Unplace hops whose location the round-trip times rule out, with no knowledge of where the trace started.
 
@@ -82,7 +86,7 @@ def drop_impossible_geo(hops, slack_km=100):
                     bad[id(a)] += 1
                     bad[id(b)] += 1
         # on a tie a plain GeoIP fix goes before one a name, an exchange or a hint chose, and then the slower reply
-        worst = max(live, key=lambda h: (bad[id(h)], h.get("geo_src") in (None, "geoip"), h["rtt"]), default=None)
+        worst = max(live, key=lambda h: (bad[id(h)], _plain_geoip(h), h["rtt"]), default=None)
         if worst is None or not bad[id(worst)]:
             return hops
         worst["geo_rejected"], worst["geo"], worst["geo_src"] = worst["geo"], None, "rtt"

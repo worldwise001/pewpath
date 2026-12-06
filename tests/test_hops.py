@@ -103,6 +103,11 @@ class ImpossibleGeoTest(unittest.TestCase):
         pewpath.drop_impossible_geo(hops)
         self.assertEqual([h.get("geo_src") for h in hops], ["rtt", "hostname"])
 
+    def test_a_tie_keeps_a_trusted_source_even_without_a_geo_src(self):
+        hops = [hop(1, rtt=20.0, geo=dict(self.JKT)), hop(2, rtt=87.0, geo=dict(self.CHI, loc_src="cloud"))]
+        pewpath.drop_impossible_geo(hops)
+        self.assertEqual([h.get("geo_src") for h in hops], ["rtt", None])
+
     def test_country_centroids_and_anycast_claim_nothing(self):
         centroid = {"lat": 37.75, "lon": -97.8, "radius": 1000, "cc": "US"}
         hops = [hop(1, rtt=1.0, geo=dict(self.TOR)), hop(2, rtt=1.0, geo=centroid), hop(3, rtt=1.0, geo=dict(self.JKT, anycast=True))]
