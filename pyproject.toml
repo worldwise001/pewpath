@@ -1,0 +1,53 @@
+[project]
+name = "pewpath"
+dynamic = ["version"]
+description = "Infer where a traceroute path goes from router hostnames, hints and exchange data (stdlib only, no I/O)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = []  # stdlib only
+
+[project.urls]
+Homepage = "https://github.com/worldwise001/pewpath"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["pewpath"]
+
+[tool.setuptools.dynamic]
+version = {attr = "pewpath.__version__"}
+
+[tool.setuptools.package-data]
+pewpath = ["hints.json"]
+
+[tool.ruff]
+line-length = 150
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "I", "RUF"]
+ignore = [
+  "E731",    # small lambdas in tests are fine
+  "RUF001",
+  "RUF003",
+  "UP031",   # %-formatting is fine
+  "E741",    # `l` for a length in tight parsing loops
+  "RUF012",
+  "RUF005",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pewpath", "tests"]
+
+[tool.coverage.run]
+source = ["pewpath"]
+omit = ["tests/*"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
