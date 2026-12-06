@@ -76,7 +76,7 @@ Every key is optional.
 | Key | Value |
 | --- | --- |
 | `geo` | The placement, replaced when a name or exchange gave a better one. |
-| `geo_src` | What chose the place: `"geoip"`, `"hostname"`, `"IATA code"`, `"CLLI code"`, `"hint: ..."` or `"ix"`. When pewpath rejected the place instead: `"rtt"` (round-trip times rule it out) or `"kansas"` (a big provider's router on GeoIP's Kansas City or mid-US default). |
+| `geo_src` | What chose the place: `"geoip"`, `"hostname"`, `"IATA code"`, `"CLLI code"`, `"hint: ..."` or `"ix"`. When pewpath rejected the place instead: `"rtt"` (round-trip times rule it out) or `"kansas"` (a big provider's router on GeoIP's Kansas City or mid-US default) or `"null"` (GeoIP answered 0,0). |
 | `geo_conf` | How far to trust the place: `"high"`, `"medium"` or `"low"` (next section). |
 | `geo_rejected` | The old `geo` of a hop whose place pewpath rejected. |
 
@@ -121,6 +121,22 @@ print(fact["how"][0])   # last placed hop of our own traceroute
 ```
 
 Every argument and result key: [API reference](api.md#placing-a-host).
+
+## Place a host and a router the same way
+
+`place` takes everything known about one address as a dict and returns the same kind of fact. It applies the router-name and exchange rules to hosts too, so a host and a hop with the same evidence get the same place. `place_path` does this for a whole trace and returns copies; it does not change your hops.
+
+```python
+fact = pewpath.place({"geo": {"lat": 26.14, "lon": -80.12, "radius": 5, "city": "Fort Lauderdale", "cc": "US"},
+                      "name": "hundredgige0-0-0-7.core3.tor2.he.net"})
+print(fact["value"]["via"], fact["value"]["city"], fact["confidence"])   # name Toronto high
+
+result = pewpath.place_path(hops, home=[-79.38, 43.65])
+for hop in result["hops"]:
+    print(hop["ip"], hop["place"]["value"]["city"], hop["place"]["how"][0])
+```
+
+Every key: [API reference](api.md#placing-any-address).
 
 ## Guess the exchange between two networks
 

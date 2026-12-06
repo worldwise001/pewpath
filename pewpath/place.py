@@ -1,0 +1,162 @@
+"""One placement function for any address. Pure: nothing is fetched, nothing passed in is changed.
+
+A remote host and a router on a traceroute are the same thing here: an address plus whatever is known about it.
+`place` takes that evidence and returns one fact, `{"value": {...}, "confidence", "how"}`. `place_path` does the
+same for every hop of a traceroute and then applies the checks that need the neighbours.
+
+evidence keys (all optional; a missing one is skipped):
+  geo      the GeoIP or hint record: {lat, lon, radius, city, cc, loc_src, anycast, cdn, edge, geo_votes, asn}
+  asn      origin ASN of the address
+  name     its reverse-DNS name
+  ix       {name, city, country} when the address is on an exchange's peering LAN
+  rtt      a round trip to it in ms (a ping, or the reply time of the hop)
+  home     [lon, lat] of the machine that measured `rtt`, only when it is really known
+  route    [lon, lat] of the best-placed hop before it on our own traceroute
+  pops     {provider: {lat, lon, ...}} of the CDN PoPs that serve the caller; pop_asn: {asn: provider}
+
+The order of evidence, strongest first:
+  1. a hint or a published cloud range that the record already carries (geo["loc_src"])
+  2. the exchange whose peering LAN holds the address
+  3. a site, airport or city code in its name
+  4. anycast or CDN edge: no place of its own; the PoP that serves the caller when that is known
+  5. the best-placed hop before it, when the GeoIP answer is vague or ruled out
+  6. GeoIP at city level, at low confidence unless a name or several databases confirm it
+  7. unplaced
+Two checks apply throughout: a round trip too short for the distance removes a place, and a database's shrug
+(0,0, a country centroid, Kansas City or mid-US for a big provider) is never a place.
+
+value keys:
+  via        "hint" | "cloud" | "ix" | "name" | "pop" | "anycast" | "edge" | "traceroute" | "geoip" | "unplaced",
+             or another loc_src the record carries (asn, registry)
+  at         [lon, lat] to draw it at, or None
+  city, cc   of that place when known; cc alone when only the country is known
+  pop        the PoP dict when via is "pop"
+  anycast    the address has no single place; edge: a CDN box near the caller
+  unplaced   nothing supports a place: do not draw it
+  ping_bad   a round trip ruled out the place the evidence pointed to
+  coarse     a guess: unplaced, or placed only by registry address
+  approx     [lon, lat] of the vague or rejected point, for a caller that shows unplaced addresses on request
+  rejected   the geo record that was not used, when one was thrown out
+"""
+import copy
+
+from . import hints as _hints
+from . import hops as _hops
+from . import placement
+
+_NOT_CHOSEN = (None, "geoip", "kansas", "null", "rtt")
+_SHRUG = {"kansas": "GeoIP answered Kansas City or mid-US for a big provider: a database's shrug, not used",
+          "null": "GeoIP answered 0,0: no answer, not used"}
+
+
+def place(evidence, hints=None):
+    """Placement fact for one address from all the evidence at once. See the module docstring for keys."""
+    return _place(evidence or {}, hints or _hints.default())[0]
+
+
+def _fact(via, at, conf, how, **more):
+    v = {"via": via, "at": at, "city": None, "cc": None, "pop": None, "anycast": False, "edge": False,
+         "unplaced": at is None and via == "unplaced", "ping_bad": False, "coarse": via == "unplaced",
+         "approx": None, "rejected": None}
+    v.update(more)
+    return {"value": v, "confidence": conf, "how": how}
+
+
+def _place(e, h):
+    """(fact, hop): the fact, and the refined hop dict (geo, geo_src, geo_conf) the hop functions understand."""
+    hop = {"name": e.get("name") or None, "asn": e.get("asn"), "geo": dict(e["geo"]) if e.get("geo") else None}
+    if e.get("ix"):
+        hop["ix"] = e["ix"]
+    _hops.refine_hop_geo(hop, h)   # exchange, name, Kansas and 0,0 rules; sets geo_src and geo_conf
+    src, g, rejected = hop.get("geo_src"), hop.get("geo"), hop.get("geo_rejected")
+    home, rtt, route = e.get("home"), e.get("rtt"), e.get("route")
+
+    if src not in _NOT_CHOSEN:   # the exchange or the name chose the place
+        at = [g["lon"], g["lat"]]
+        via = "ix" if src == "ix" else "name"
+        said = (f"on the peering LAN of {(e.get('ix') or {}).get('name') or 'an exchange'}" if via == "ix"
+                else f"its name says {g.get('city')} ({src})")
+        if not (home and placement.ping_rules_out(home, at, rtt, g.get("radius"))):
+            return _fact(via, at, "high", [said], city=g.get("city"), cc=g.get("cc")), hop
+        how = [said, f"round trip of {rtt:g} ms from home rules that out"]
+        if route:
+            return _fact("traceroute", list(route), "low", how + ["placed at the best hop before it on our own traceroute"],
+                         ping_bad=True, approx=at, rejected=g), hop
+        return _fact("unplaced", None, "low", how, ping_bad=True, approx=at, rejected=g), hop
+
+    # nothing chose a place by itself: the record's own source, anycast and edge, the traceroute, then plain GeoIP
+    rec = g or (dict(rejected, lat=None, lon=None) if rejected else {})   # a thrown-out fix keeps its flags, not its point
+    f = placement.place_host(rec, e.get("asn"), pops=e.get("pops"), pop_asn=e.get("pop_asn"), route=route, rtt=rtt, home=home, hints=h)
+    v = f["value"]
+    at = None if v["unplaced"] else v["at"]
+    via = "unplaced" if v["unplaced"] else v["via"]
+    how = list(f["how"])
+    if v["unplaced"]:
+        how = [x for x in how if not x.startswith("record placed by")]
+    if src in _SHRUG:
+        how.append(_SHRUG[src])
+    if v["ping_bad"]:
+        rejected = g
+    conf = f["confidence"]
+    if via == "geoip":
+        conf = hop.get("geo_conf") or "low"   # plain GeoIP is a weak hint unless a name or several databases confirm it
+    here = at is not None and g and at == [g.get("lon"), g.get("lat")]
+    pop = v["pop"]
+    approx = v["at"] if v["unplaced"] and v["at"] else [rejected["lon"], rejected["lat"]] if rejected and rejected.get("lat") is not None else None
+    return _fact(via, at, conf, how,
+                 city=(pop or {}).get("city") if via == "pop" else g.get("city") if here else None,
+                 cc=(g or rejected or {}).get("cc") if via != "pop" and via != "traceroute" else None,
+                 pop=pop, anycast=v["anycast"], edge=v["edge"], unplaced=v["unplaced"], ping_bad=v["ping_bad"],
+                 coarse=v["coarse"], approx=approx, rejected=rejected), hop
+
+
+def place_path(hops, home=None, hints=None):
+    """Place every hop of one traceroute. Returns {"hops": [...], "path": {...} or None}; `hops` is not changed.
+
+    Each returned hop is a copy with `place` (the fact `place` returns for it) and the `geo`, `geo_src` and
+    `geo_conf` the hop functions use. `path` is what `placed_path` returns: the map points, the hops at each, and
+    how many hops follow the last placed one.
+
+    A hop is placed exactly as `place` would place a host with the same evidence. Then the checks that need the
+    rest of the path run: two hops cannot be further apart than their reply times allow, and a low-confidence hop
+    is raised when a better-placed hop of the same network is near. A place an earlier run rejected is judged
+    again from the original record. home: [lon, lat] of the machine that ran the trace, when really known."""
+    h = hints or _hints.default()
+    out = []
+    for given in hops:
+        c = copy.deepcopy(given)
+        if c.get("geo_rejected") and not c.get("geo"):   # an earlier verdict is not evidence: start from the record
+            c["geo"] = c.pop("geo_rejected")
+            c.pop("geo_src", None)
+        if c.get("geo_src") in _NOT_CHOSEN:
+            c.pop("geo_src", None)
+        c.pop("geo_conf", None)
+        c.pop("place", None)
+        ev = {k: c.get(k) for k in ("geo", "asn", "name", "ix", "rtt")}
+        ev["home"] = home
+        if c.get("geo_src"):   # a name or an exchange chose this place in an earlier run and the first record is gone
+            fact = _fact("ix" if c["geo_src"] == "ix" else "name", [c["geo"]["lon"], c["geo"]["lat"]], "high",
+                         [f"placed earlier by {c['geo_src']}"], city=c["geo"].get("city"), cc=c["geo"].get("cc"))
+        else:
+            fact, hop = _place(ev, h)
+            for k in ("geo", "geo_src", "geo_conf", "geo_rejected"):
+                c.pop(k, None)
+                if hop.get(k) is not None:
+                    c[k] = hop[k]
+            v = fact["value"]
+            if v["ping_bad"] and c.get("geo"):
+                c["geo_rejected"], c["geo"], c["geo_src"] = c["geo"], None, "rtt"
+                c.pop("geo_conf", None)
+            elif v["anycast"] and v["at"] is None and c.get("geo"):
+                c["geo"] = dict(c["geo"], anycast=True)   # no single place: the path functions skip it
+        c["place"] = fact
+        out.append(c)
+    path = _hops.placed_path(out, h, origin=(home[1], home[0]) if home else None)
+    for c in out:
+        f, v = c["place"], c["place"]["value"]
+        if c.get("geo_src") == "rtt" and v["at"] is not None:   # the rest of the path ruled this hop's place out
+            c["place"] = _fact("unplaced", None, "low", f["how"] + ["reply times on this path rule that place out"],
+                               cc=v["cc"], ping_bad=True, approx=v["at"], rejected=c.get("geo_rejected"))
+        elif v["via"] == "geoip" and c.get("geo_conf"):
+            f["confidence"] = c["geo_conf"]   # a same-network neighbour may have raised it
+    return {"hops": out, "path": path}

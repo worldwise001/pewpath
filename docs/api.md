@@ -10,6 +10,56 @@ Every public function and object, grouped by task. For worked examples, start wi
 | `city_lookup(city, cc=None)` | Look up a city in the built-in gazetteer. |
 | `places()` | The gazetteer as a list of `{city, cc, lat, lon}` dicts, most important cities first, so a map can label only the first few. |
 
+## Placing any address
+
+`place(evidence, hints=None)` and `place_path(hops, home=None, hints=None)`
+
+One function for a remote host and for a router on a traceroute: both are an address plus what is known about it. Neither call changes what you pass in. The older calls below (`place_host`, `refine_hop_geo`, `placed_path`) still work and are what these two are built on.
+
+`evidence` is a dict. Every key is optional.
+
+| Key | What to pass |
+| --- | --- |
+| `geo` | The GeoIP or hint record: `lat`, `lon`, `radius` (km), `city`, `cc`, and optionally `loc_src`, `anycast`, `cdn`, `edge`, `geo_votes`, `asn`. |
+| `asn` | Origin ASN of the address. |
+| `name` | Its reverse-DNS name. |
+| `ix` | `{name, city, country}` when the address is on an exchange's peering LAN. |
+| `rtt` | A round trip to it in milliseconds. |
+| `home` | `[lon, lat]` of the machine that measured `rtt`. Pass it only when it is real. |
+| `route` | `[lon, lat]` of the best-placed hop before it on your own traceroute. |
+| `pops`, `pop_asn` | The CDN PoPs that serve you, as for `place_host`. |
+
+Evidence is used in this order, strongest first:
+
+1. A hint or a published cloud range the record already carries (`geo["loc_src"]`).
+2. The exchange whose peering LAN holds the address.
+3. A site, airport or city code in its name.
+4. Anycast or a CDN edge: no place of its own, or the PoP that serves you when you pass it.
+5. `route`, when the GeoIP answer is vague or ruled out.
+6. GeoIP at city level. Confidence is `"low"` unless the name or several databases confirm it.
+7. Unplaced.
+
+Two checks apply throughout. A round trip too short for the distance removes a place, including one a name chose. A database's shrug is never a place: 0,0 and a country centroid for any network, Kansas City or mid-US for a big provider.
+
+`place` returns one fact, `{value, confidence, how}`. `value` has these keys:
+
+| Key | Meaning |
+| --- | --- |
+| `via` | What placed it: `"hint"`, `"cloud"`, `"ix"`, `"name"`, `"pop"`, `"anycast"`, `"edge"`, `"traceroute"`, `"geoip"`, another `loc_src` the record carries, or `"unplaced"`. |
+| `at` | `[lon, lat]` to draw it at, or `None`. |
+| `city`, `cc` | Of that place when known. `cc` alone when only the country is known. |
+| `pop` | The PoP dict when `via` is `"pop"`. |
+| `anycast`, `edge` | The address has no single place (anycast), or is a CDN box near you (edge). |
+| `unplaced` | Nothing supports a place: don't draw it. |
+| `ping_bad` | A round trip ruled out the place the evidence pointed to. |
+| `coarse` | A guess: unplaced, or placed only by registry address. |
+| `approx` | `[lon, lat]` of the vague or rejected point, for a map that shows unplaced addresses on request. |
+| `rejected` | The `geo` record that was thrown out, when one was. |
+
+`place_path` returns `{"hops": [...], "path": ...}`. Each hop is a copy of yours with `place` (its fact) plus `geo`, `geo_src` and `geo_conf` as the hop functions set them. `path` is what `placed_path` returns, or `None`. Each hop is placed exactly as `place` would place a host with the same evidence. Then the checks that need the rest of the path run: reply times between hops, and a same-network neighbour raising a low confidence. A hop that an earlier run rejected is judged again from its original record.
+
+One difference from `placed_path`: a router of an anycast network that only GeoIP places is not a point on the path, because `place` gives such an address no place of its own. A name or an exchange still places it.
+
 ## Hops and paths
 
 These take the hop dicts described in the [usage guide](usage.md#place-a-whole-trace), change them in place and return them.
@@ -60,6 +110,8 @@ It returns one fact, `{value, confidence, how}`. `confidence` is `"high"` when a
 A host of a network marked `own_datacenter` in the [hints](hints-format.md#asn) answers from inside that network's datacenters, so the placed hop is only the nearest one before it. `place_host` still uses it, at low confidence, and `how` says so.
 
 **Kansas guesses.** GeoIP databases drop a block they cannot place on Kansas City or the middle of the US. For a big provider (an `own_datacenter` network or one in the provider ASN table), `place_host` treats such a fix as vague. The hop functions do the same: `set_geo_conf`, `refine_hop_geo` and `placed_path` unplace such a router, keep the old fix as `geo_rejected` and set `geo_src` to `"kansas"`. A fix that a name, an exchange, a cloud range or a hint chose is kept.
+
+**0,0.** A GeoIP fix within half a degree of 0,0 is a database's "no answer", for any network. `place_host` treats it as vague, and the hop functions unplace it with `geo_src` `"null"`.
 
 `ping_rules_out(home, ll, rtt, radius=0, slack=100)` is the check behind `ping_bad`. It is true when a round trip from `home` is too short to reach `ll` at light-in-fibre speed. `home` and `ll` are `[lon, lat]`, `rtt` is in milliseconds, `radius` is the error radius of `ll` in km and `slack` is extra km allowed on top.
 

@@ -1,0 +1,129 @@
+import copy
+import unittest
+
+import pewpath
+
+TORONTO = [-79.38, 43.65]
+LAUDERDALE = {"lat": 26.139, "lon": -80.121, "radius": 5, "cc": "US", "city": "Fort Lauderdale"}
+PARIS = {"lat": 48.85, "lon": 2.35, "radius": 20, "cc": "FR", "city": "Paris"}
+US = {"lat": 37.75, "lon": -97.82, "radius": 1000, "cc": "US"}
+HE_NAME = "hundredgige0-0-0-7.core3.tor2.he.net"
+
+
+def value(**evidence):
+    return pewpath.place(evidence)["value"]
+
+
+class OneFunctionTest(unittest.TestCase):
+    def test_a_host_and_a_hop_with_the_same_evidence_get_the_same_place(self):
+        cases = [dict(geo=LAUDERDALE, asn=6939, name=HE_NAME), dict(geo=PARIS, asn=64500), dict(geo=US, asn=64500),
+                 dict(geo=PARIS, asn=13335), dict(geo=US, asn=16509, name="ae1.yto20.example.net"),
+                 dict(geo=US, asn=64500, ix={"name": "DE-CIX Frankfurt", "city": "Frankfurt", "country": "DE"})]
+        for ev in cases:
+            with self.subTest(ev=ev):
+                as_host = pewpath.place(ev)
+                as_hop = pewpath.place_path([dict(ev, ttl=3, ip="192.0.2.3")])["hops"][0]["place"]
+                self.assertEqual(as_host, as_hop)
+
+    def test_evidence_is_not_changed(self):
+        ev = dict(geo=dict(LAUDERDALE), asn=6939, name=HE_NAME)
+        hops = [dict(ev, ttl=1, ip="192.0.2.1", rtt=3.0)]
+        before = copy.deepcopy((ev, hops))
+        pewpath.place(ev)
+        pewpath.place_path(hops, home=TORONTO)
+        self.assertEqual((ev, hops), before)
+
+    def test_no_evidence_is_unplaced(self):
+        for ev in ({}, None, {"asn": 64500}):
+            v = pewpath.place(ev)["value"]
+            self.assertEqual((v["via"], v["at"], v["unplaced"]), ("unplaced", None, True))
+
+
+class LadderTest(unittest.TestCase):
+    def test_a_name_places_a_host_as_it_places_a_router(self):
+        v = value(geo=LAUDERDALE, asn=6939, name=HE_NAME)
+        self.assertEqual((v["via"], v["city"], v["cc"]), ("name", "Toronto", "CA"))
+        self.assertEqual(pewpath.place(dict(geo=LAUDERDALE, name=HE_NAME))["confidence"], "high")
+
+    def test_an_exchange_places_the_address_at_the_exchange(self):
+        v = value(geo=US, asn=64500, ix={"name": "DE-CIX Frankfurt", "city": "Frankfurt", "country": "DE"})
+        self.assertEqual((v["via"], v["city"]), ("ix", "Frankfurt"))
+
+    def test_a_name_or_an_exchange_beats_an_anycast_network(self):
+        self.assertEqual(value(geo=US, asn=13335, name="ae1.yto20.example.net")["city"], "Toronto")
+        self.assertEqual(value(geo=PARIS, asn=13335)["via"], "anycast")   # nothing but GeoIP: no place of its own
+
+    def test_a_trusted_record_stands(self):
+        v = value(geo=dict(PARIS, loc_src="cloud"), asn=16509, name=HE_NAME)
+        self.assertEqual((v["via"], v["city"]), ("cloud", "Paris"))
+        self.assertEqual(pewpath.place(dict(geo=dict(PARIS, loc_src="hint")))["confidence"], "high")
+
+    def test_plain_geoip_is_low_unless_something_confirms_it(self):
+        self.assertEqual(pewpath.place(dict(geo=PARIS, asn=64500))["confidence"], "low")
+        votes = dict(PARIS, geo_votes=[{"lat": 48.85, "lon": 2.35}, {"lat": 48.9, "lon": 2.3}])
+        self.assertEqual(pewpath.place(dict(geo=votes, asn=64500))["confidence"], "medium")
+        self.assertEqual(pewpath.place(dict(geo=PARIS, asn=64500, name="ae1.par1.example.net"))["confidence"], "high")
+
+    def test_a_vague_answer_goes_to_the_best_hop_before_it(self):
+        v = value(geo=US, asn=64500, route=TORONTO)
+        self.assertEqual((v["via"], v["at"], v["city"]), ("traceroute", TORONTO, None))
+
+    def test_unplaced_keeps_the_country_and_the_point_it_did_not_use(self):
+        v = value(geo=US, asn=64500)
+        self.assertEqual((v["at"], v["cc"], v["approx"]), (None, "US", [-97.82, 37.75]))
+
+
+class VetoTest(unittest.TestCase):
+    def test_a_round_trip_rules_out_a_place_a_name_chose(self):
+        ev = dict(geo=US, asn=64500, name="ae1.syd1.example.net", rtt=5.0, home=TORONTO)
+        f = pewpath.place(ev)
+        self.assertEqual((f["value"]["at"], f["value"]["ping_bad"], f["value"]["rejected"]["city"]), (None, True, "Sydney"))
+        self.assertEqual(pewpath.place(dict(ev, route=TORONTO))["value"]["via"], "traceroute")
+        self.assertEqual(pewpath.place(dict(ev, home=None))["value"]["city"], "Sydney")   # home unknown: no claim
+
+    def test_a_shrug_keeps_the_records_flags(self):
+        pops = {"cloudflare": {"lat": 43.7, "lon": -79.4, "city": "Toronto"}}
+        v = value(geo={"lat": 0.0, "lon": 0.0, "anycast": "cloudflare"}, pops=pops)
+        self.assertEqual((v["via"], v["city"], v["anycast"]), ("pop", "Toronto", True))
+
+    def test_how_says_why_a_shrug_was_dropped(self):
+        how = " ".join(pewpath.place(dict(geo={"lat": 39.10, "lon": -94.58, "radius": 20, "city": "Kansas City"}, asn=16509))["how"])
+        self.assertIn("Kansas", how)
+        self.assertIn("0,0", " ".join(pewpath.place(dict(geo={"lat": 0, "lon": 0}))["how"]))
+
+
+class PathTest(unittest.TestCase):
+    TOR = {"lat": 43.65, "lon": -79.38, "radius": 20, "city": "Toronto", "cc": "CA"}
+    JKT = {"lat": -6.21, "lon": 106.84, "radius": 20, "city": "Jakarta", "cc": "ID"}
+
+    def hops(self, *specs):
+        return [dict(s, ttl=n + 1, ip=f"192.0.2.{n + 1}") for n, s in enumerate(specs)]
+
+    def test_the_path_checks_reach_the_hops_fact(self):
+        out = pewpath.place_path(self.hops({"rtt": 1.0, "geo": self.TOR}, {"rtt": 7.0, "geo": self.TOR}, {"rtt": 22.0, "geo": self.JKT}))
+        v = out["hops"][2]["place"]["value"]
+        self.assertEqual((v["at"], v["unplaced"], v["rejected"]["city"]), (None, True, "Jakarta"))
+        self.assertEqual(out["path"]["path"], [[-79.38, 43.65]])
+        self.assertEqual(out["path"]["tail"], 1)
+
+    def test_an_earlier_rejection_is_judged_again_from_the_record(self):
+        saved = self.hops({"rtt": 250.0, "geo": None, "geo_rejected": dict(self.JKT), "geo_src": "rtt"})
+        v = pewpath.place_path(saved, home=TORONTO)["hops"][0]["place"]["value"]
+        self.assertEqual(v["city"], "Jakarta")   # 250 ms from Toronto can reach Jakarta
+
+    def test_a_same_network_neighbour_raises_the_confidence_in_the_fact(self):
+        near = {"lat": 43.7, "lon": -79.4, "radius": 20, "city": "North York", "cc": "CA"}
+        out = pewpath.place_path(self.hops({"asn": 6939, "name": HE_NAME, "geo": LAUDERDALE}, {"asn": 6939, "geo": near}))
+        self.assertEqual([h["place"]["confidence"] for h in out["hops"]], ["high", "medium"])
+
+    def test_an_anycast_networks_router_with_only_geoip_is_not_a_point_on_the_path(self):
+        out = pewpath.place_path(self.hops({"rtt": 1.0, "geo": self.TOR}, {"rtt": 3.0, "asn": 13335, "geo": dict(PARIS)}))
+        self.assertEqual(out["path"]["path"], [[-79.38, 43.65]])
+        self.assertIsNone(out["hops"][1]["place"]["value"]["at"])
+
+    def test_an_empty_or_unplaceable_trace_has_no_path(self):
+        self.assertEqual(pewpath.place_path([]), {"hops": [], "path": None})
+
+
+if __name__ == "__main__":
+    unittest.main()

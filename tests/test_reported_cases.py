@@ -1,8 +1,7 @@
 """Misplacements that were reported from real traffic, each as evidence in and expected place out.
 
 These are the cases the placement code exists for, kept in one file so they can be run unchanged against any
-rewrite of it. Only the three helpers below know the current API (place_host, refine_hop_geo, placed_path):
-when hosts and hops share one placement function, the helpers change and the cases stay.
+rewrite of it. Only the three helpers below know the API (place and place_path, one function for hosts and hops).
 
 A case says where an address must end up (a city, a given point, or nowhere). It does not say which rule got it there.
 """
@@ -25,20 +24,21 @@ COLUMBUS = {"lat": 39.96, "lon": -83.00, "radius": 20, "cc": "US", "city": "Colu
 
 def host_at(geo, asn, **evidence):
     """[lon, lat] a remote host is drawn at, or None when it is not drawn at a place of its own."""
-    v = pewpath.place_host(dict(geo), asn, **evidence)["value"]
-    return None if v["unplaced"] else v["at"]
+    return pewpath.place(dict(evidence, geo=dict(geo), asn=asn))["value"]["at"]
 
 
 def hop_geo(geo, asn=None, name=None, **more):
-    """The geo record a single router hop ends up with, or None when it is unplaced."""
-    return pewpath.refine_hop_geo(dict(ttl=5, ip="192.0.2.5", asn=asn, name=name, geo=dict(geo), **more))["geo"]
+    """{city, cc} a single router hop ends up at, or None when it is unplaced."""
+    saved = dict(ttl=5, ip="192.0.2.5", asn=asn, name=name, geo=dict(geo), **more)
+    v = pewpath.place_path([saved])["hops"][0]["place"]["value"]
+    return None if v["at"] is None else {"city": v["city"], "cc": v["cc"]}
 
 
 def path_cities(hops, origin=None):
     """City of each hop after the whole trace was checked; None for a hop that is not placed."""
     hops = [dict(h, ttl=n + 1, ip=f"192.0.2.{n + 1}") for n, h in enumerate(hops)]
-    pewpath.placed_path(hops, origin=origin)
-    return [(h.get("geo") or {}).get("city") for h in hops]
+    home = [origin[1], origin[0]] if origin else None
+    return [h["place"]["value"]["city"] if h["place"]["value"]["at"] else None for h in pewpath.place_path(hops, home=home)["hops"]]
 
 
 def near(a, b, km=50):
@@ -123,7 +123,8 @@ class NullIslandTest(unittest.TestCase):
         self.assertIsNone(host_at(NULL_ISLAND, OTHER))
 
     def test_a_router_is_never_drawn_at_0_0(self):
-        self.assertIsNone(pewpath.placed_path([dict(ttl=1, ip="192.0.2.1", asn=OTHER, rtt=9.0, geo=dict(NULL_ISLAND))]))
+        self.assertIsNone(hop_geo(NULL_ISLAND, OTHER))
+        self.assertIsNone(pewpath.place_path([dict(ttl=1, ip="192.0.2.1", asn=OTHER, rtt=9.0, geo=dict(NULL_ISLAND))])["path"])
 
 
 class SwitchNameIsNotACityTest(unittest.TestCase):
