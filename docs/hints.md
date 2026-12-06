@@ -59,5 +59,3 @@ Maps an address range to a place:
 
 - Where two files place the same ASN, the later one wins.
 - Hostname rules are tried in file order, packaged rules first, and the first match is used. Your rule can't override a packaged one.
-
-The packaged file contains general, public facts only.

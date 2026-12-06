@@ -18,7 +18,7 @@ Router names usually say where the router is (`ae1.fra1.example.net` is probably
 pip install pewpath
 ```
 
-Python 3.10 or later. No dependencies, nothing to configure.
+Requires Python 3.10 or later.
 
 ## Use it
 
@@ -42,7 +42,7 @@ hops = [
 print(pewpath.placed_path(hops)["path"])   # [[8.68, 50.11]], one [lon, lat] per place
 ```
 
-Hops with nothing to go on are left out. Everything else is in the docs.
+Hops with nothing to go on are left out.
 
 ## Docs
 
