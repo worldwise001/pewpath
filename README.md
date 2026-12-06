@@ -1,5 +1,10 @@
 # pewpath
 
+[![CI](https://github.com/worldwise001/pewpath/actions/workflows/ci.yml/badge.svg)](https://github.com/worldwise001/pewpath/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/pewpath)](https://pypi.org/project/pewpath/)
+[![Python](https://img.shields.io/pypi/pyversions/pewpath)](https://pypi.org/project/pewpath/)
+[![License: MIT](https://img.shields.io/github/license/worldwise001/pewpath)](LICENSE)
+
 Infer where a traceroute path goes. Pure Python, standard library only, no network and no I/O.
 
 It works from three kinds of evidence: router hostnames (airport codes, CLLI codes, city names, vendor naming
