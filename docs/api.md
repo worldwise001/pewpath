@@ -31,6 +31,8 @@
 - The only things a call changes are the hop dicts you pass in.
 - The only files read are the hints JSON files.
 
+What data each function wants, and how to keep it fresh: [Keeping data current](keeping-data-current.md).
+
 ## Versioning
 
 pewpath uses semantic versioning. The gazetteer and `hints.json` are data versioned with the library. Adding or fixing places and rules is a minor or patch release, so the result for a given hostname may change between releases.

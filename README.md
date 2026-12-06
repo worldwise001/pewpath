@@ -59,6 +59,7 @@ fac.near(50.11, 8.68, km=100)                                  # near Frankfurt,
 - [Usage guide](https://github.com/worldwise001/pewpath/blob/main/docs/usage.md): hop format, results, guessing the exchange between two networks.
 - [Custom hints](https://github.com/worldwise001/pewpath/blob/main/docs/hints.md): add your own hostname rules and network facts.
 - [API reference](https://github.com/worldwise001/pewpath/blob/main/docs/api.md): every function, state and side effects, versioning.
+- [Keeping data current](https://github.com/worldwise001/pewpath/blob/main/docs/keeping-data-current.md): what to fetch for each function, how often, and a refresher pattern.
 
 ## License
 
