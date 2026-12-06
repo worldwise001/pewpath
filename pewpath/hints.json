@@ -29,6 +29,24 @@
       "iata": 1
     },
     {
+      "note": "Tailscale load balancers: lb.<airport>.tailscale.com (lb.fra = Frankfurt)",
+      "pattern": "^lb\\.([a-z]{3})\\.tailscale\\.com$",
+      "iata": 1
+    },
+    {
+      "note": "Arelion (Telia, twelve99) router names, own city codes: toro-b5-link, ldn-bb2-link, nyk-bb1-link",
+      "pattern": "^([a-z]+)-b{1,2}\\d+-link\\.ip\\.twelve99\\.net$",
+      "map": {
+        "toro": "Toronto", "ldn": "London", "nyk": "New York", "ffm": "Frankfurt", "prs": "Paris",
+        "sth": "Stockholm", "ash": "Ashburn", "sjo": "San Jose", "dls": "Dallas"
+      }
+    },
+    {
+      "note": "Arelion (Telia, twelve99) router names that are airport codes: ewr-bb2-link, ams-bb1-link",
+      "pattern": "^([a-z]{3})-b{1,2}\\d+-link\\.ip\\.twelve99\\.net$",
+      "iata": 1
+    },
+    {
       "note": "Apple edge: <country><airport><n>-vip-... (e.g. uschi6-vip-...)",
       "pattern": "^[a-z]{2}([a-z]{3})\\d+-vip-",
       "iata": 1

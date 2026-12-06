@@ -33,7 +33,9 @@ class HintsTest(unittest.TestCase):
         for name, city in (("derp15c.tailscale.com", "Johannesburg"), ("uschi6-vip-xdc-fx-104.aaplimg.com", "Chicago"),
                            ("ec2-3-14-210-135.us-east-2.compute.amazonaws.com", "Columbus"),
                            ("lcyyzn-in-f139.1e100.net", "Toronto"), ("ncyulj-in-f109.1e100.net", "Montreal"),
-                           ("lga34s32-in-f14.1e100.net", "New York")):
+                           ("lga34s32-in-f14.1e100.net", "New York"), ("lb.fra.tailscale.com", "Frankfurt"),
+                           ("toro-b5-link.ip.twelve99.net", "Toronto"), ("ewr-bb2-link.ip.twelve99.net", "Newark"),
+                           ("ldn-bb2-link.ip.twelve99.net", "London")):
             self.assertEqual(geohint.from_hostname(name)[0]["city"], city)
 
 
