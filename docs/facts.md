@@ -51,7 +51,7 @@ Notes on reading them:
 | PeeringDB `info_type` is Cable/DSL/ISP | `residential` | `residential or business access` | low |
 | Another PeeringDB `info_type` (Enterprise, Educational/Research, NSP, ...) | `other` | `business`, `education`, `backbone`, ... | low |
 | Provider is flagged as transit | `other` | `backbone` | low |
-| Reverse DNS embeds the address | `residential` | `residential or business access` | low |
+| Reverse DNS embeds the address, and the network is not a known provider, CDN, edge, anycast or own-datacenter network | `residential` | `residential or business access` | low |
 
 What follows from that order:
 
