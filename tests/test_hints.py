@@ -32,7 +32,7 @@ class HintsTest(unittest.TestCase):
     def test_shipped_rules(self):
         for name, city in (("derp15c.tailscale.com", "Johannesburg"), ("uschi6-vip-xdc-fx-104.aaplimg.com", "Chicago"),
                            ("ec2-3-14-210-135.us-east-2.compute.amazonaws.com", "Columbus"),
-                           ("lcyyzn-in-f139.1e100.net", "Toronto"), ("lga34s32-in-f14.1e100.net", "New York")):
+                           ("lcyyzn-in-f139.1e100.net", "Toronto"), ("ncyulj-in-f109.1e100.net", "Montreal"), ("lga34s32-in-f14.1e100.net", "New York")):
             self.assertEqual(geohint.from_hostname(name)[0]["city"], city)
 
 

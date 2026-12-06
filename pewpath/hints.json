@@ -24,8 +24,8 @@
               "22": "Warsaw", "23": "Dubai", "25": "Nairobi", "26": "Nuremberg", "27": "Ashburn", "28": "Helsinki"}
     },
     {
-      "note": "Google edge/cache rDNS: [lc]<airport><n>[s<n>]-in-f<N>.1e100.net (lcyyzn-in-f139, lga34s32-in-f14)",
-      "pattern": "^(?:lc)?([a-z]{3})[a-z]?\\d*[a-z]?\\d*-in-[a-z]\\d+[a-z]?\\.1e100\\.net$",
+      "note": "Google edge/cache rDNS: [xc]<airport><n>[s<n>]-in-f<N>.1e100.net (lcyyzn-in-f139, ncyulj-in-f109, lga34s32-in-f14, mci04s05-in-f1)",
+      "pattern": "^(?:[a-z]c)?([a-z]{3})[a-z]?\\d*[a-z]?\\d*-in-[a-z]\\d+[a-z]?\\.1e100\\.net$",
       "iata": 1
     },
     {
