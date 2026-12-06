@@ -6,7 +6,7 @@ The sections go from data you never fetch to data you fetch per trace.
 
 ## Hint files (nothing to fetch)
 
-Used by `load`, `from_hostname` and `refine_hop_geo`.
+Used by `load`, `from_hostname`, `place` and `place_path`.
 
 - **Data:** the packaged `hints.json` plus your own JSON files ([Custom hints](hints.md)).
 - **Changes:** packaged rules change with pewpath releases; yours when you edit them.
@@ -49,6 +49,6 @@ What a stale copy costs:
 
 | Hop key | Used by | Source | Changes | If it is stale |
 | --- | --- | --- | --- | --- |
-| `geo` (`lat`, `lon`, `radius`, `cc`, optionally `asn` and `geo_votes`) | `refine_hop_geo`, `placed_path`, `corroborate_geo` | MaxMind GeoLite2 or another database ([MaxMind docs](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data)) | Databases update about weekly | Resold IPv4 space makes old fixes wrong. pewpath treats GeoIP as a hint (`geo_conf`). |
-| `rtt` (ms) | `drop_impossible_geo`, `placed_path` | Your traceroute | Every trace | Nothing to refresh. Use a fresh trace. |
+| `geo` (`lat`, `lon`, `radius`, `cc`, optionally `asn` and `geo_votes`) | `place`, `place_path` | MaxMind GeoLite2 or another database ([MaxMind docs](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data)) | Databases update about weekly | Resold IPv4 space makes old fixes wrong. pewpath treats GeoIP as a hint (`geo_conf`). |
+| `rtt` (ms) | `place`, `place_path` | Your traceroute | Every trace | Nothing to refresh. Use a fresh trace. |
 | `name`, `asn` | all hop functions | Your reverse DNS and IP-to-ASN lookups | Per address | Cached by the usual DNS or whois rules. |

@@ -42,8 +42,8 @@ hops = [
     {"ttl": 2, "ip": "198.51.100.1", "name": "ae1.fra1.example.net", "asn": 64501},
 ]
 
-result = pewpath.placed_path(hops)
-print(result["path"])   # [[8.68, 50.11]], one [lon, lat] per place
+result = pewpath.place_path(hops)
+print(result["path"]["path"])   # [[8.68, 50.11]], one [lon, lat] per place
 ```
 
 Hops with nothing to go on are left out.

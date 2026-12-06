@@ -41,12 +41,17 @@ hops = [
     {"ttl": 3, "ip": "203.0.113.1", "name": "", "asn": 64501},
 ]
 
-result = pewpath.placed_path(hops)
-print(result["path"])   # [[8.68, 50.11]]
-print(result["tail"])   # 1
+result = pewpath.place_path(hops)
+print(result["path"]["path"])   # [[8.68, 50.11]]
+print(result["path"]["tail"])   # 1
+for hop in result["hops"]:
+    print(hop["ip"], hop["place"]["value"]["city"], hop["place"]["how"])
+# 192.0.2.1 None ['no location data']
+# 198.51.100.1 Frankfurt ['name: Frankfurt (IATA code)']
+# 203.0.113.1 None ['no location data']
 ```
 
-Hop 2 came in with a country-level GeoIP fix. Its name contains `fra1`, so pewpath places it in Frankfurt. The other two hops give pewpath nothing to go on, so it leaves them out.
+Hop 2 came in with a country-level GeoIP fix. Its name contains `fra1`, so pewpath places it in Frankfurt. The other two hops give pewpath nothing to go on, so it leaves them out. `place_path` does not change the hops you pass in.
 
 ### Hop keys you can pass
 
@@ -63,40 +68,41 @@ Every key is optional.
 
 ### The result
 
-`placed_path` returns `None` when it can place no hop. Otherwise the result has three keys:
+`place_path` returns a dict with two keys.
 
-- `path`: one `[lon, lat]` point per place, in order. Consecutive hops in the same place share a point.
-- `hops`: for each point, a list of summaries of the hops located there (`ttl`, `ip`, `name`, `rtt`, `asn`, `as_name`, `city`, `cc`, `geo_src`, `geo_conf`, `ix`).
-- `tail`: how many hops follow the last placed one. A small number means the target is close to that point.
-
-### What is written back to your hops
-
-`placed_path` also updates the hop dicts you passed in:
+`hops` is a copy of your hops. Each copy gains:
 
 | Key | Value |
 | --- | --- |
-| `geo` | The placement, replaced when a name or exchange gave a better one. |
-| `geo_src` | What chose the place: `"geoip"`, `"hostname"`, `"IATA code"`, `"CLLI code"`, `"hint: ..."` or `"ix"`. When pewpath rejected the place instead: `"rtt"` (round-trip times rule it out) or `"kansas"` (a big provider's router on GeoIP's Kansas City or mid-US default) or `"null"` (GeoIP answered 0,0). |
+| `place` | The placement fact: `{value, confidence, how}` (see [Place one address](#place-one-address)). |
+| `geo` | The placement, replaced when a name or exchange gave a better one, or `None` when pewpath rejected it. |
+| `geo_src` | What chose the place: `"geoip"`, `"IATA code"`, `"CLLI code"`, `"hint: ..."` or `"ix"`. When pewpath rejected the place instead: `"rtt"` (round-trip times rule it out), `"kansas"` (a big provider's router on GeoIP's Kansas City or mid-US default) or `"null"` (GeoIP answered 0,0). |
 | `geo_conf` | How far to trust the place: `"high"`, `"medium"` or `"low"` (next section). |
 | `geo_rejected` | The old `geo` of a hop whose place pewpath rejected. |
 
-To do this for one hop without building a path, call `pewpath.refine_hop_geo(hop)`.
+`path` is `None` when no hop could be placed. Otherwise it has three keys:
 
-## Read the confidence (`geo_conf`)
+- `path`: one `[lon, lat]` point per place, in order. Consecutive hops in the same place share a point.
+- `hops`: for each point, a list of summaries of the hops located there (`ttl`, `ip`, `name`, `rtt`, `asn`, `as_name`, `city`, `cc`, `geo_src`, `geo_conf`, `ix`, `how`).
+- `tail`: how many hops follow the last placed one. A small number means the target is close to that point.
 
-Every placed hop carries `geo_conf`, which says how far to trust the place:
+You can pass saved output back in. A hop that an earlier run rejected is judged again from its original record.
+
+## Read the confidence
+
+Every fact carries `confidence`, and every placed hop the same value as `geo_conf`:
 
 - `"high"`: a router name, an exchange, a cloud range or one of your hints chose it.
 - `"medium"`: plain GeoIP that something else supports.
-- `"low"`: plain GeoIP of a router address with nothing to confirm it.
+- `"low"`: plain GeoIP with nothing to confirm it, or no place at all.
 
-Draw `"low"` hops less firmly than `"high"` ones, and say so. To set `geo_conf` on one hop, call `pewpath.set_geo_conf(hop)`.
+Draw `"low"` places less firmly than `"high"` ones, and say so.
 
 Why GeoIP is only a hint, and the exact rules for each level: [How pewpath judges a placement](confidence.md).
 
 ## Round-trip time checks
 
-Give each hop an `rtt` in milliseconds and `placed_path` drops placements that the speed of light rules out. `pewpath.drop_impossible_geo(hops)` does only that check.
+Give each hop an `rtt` in milliseconds and `place_path` drops placements that the speed of light rules out.
 
 - A hop whose placement its neighbours' times rule out loses its `geo`. Example: a 22 ms reply placed in Jakarta when its neighbours are in Toronto.
 - pewpath keeps the old value as `geo_rejected` and sets `geo_src` to `"rtt"`.
@@ -104,39 +110,31 @@ Give each hop an `rtt` in milliseconds and `placed_path` drops placements that t
 
 ### If you know where the trace ran from
 
-Pass `origin=(lat, lon)` to `placed_path` or `drop_impossible_geo`. Each reply is then also checked on its own: it came from at most `rtt / 2 * 200` km away, so a 5 ms hop is not in London.
+Pass `home=[lon, lat]` to `place_path`. Each reply is then also checked on its own: it came from at most `rtt / 2 * 200` km away, so a 5 ms hop is not in London. `place` does the same for one address when you give it `rtt` and `home`.
 
 Round-trip times only reject placements; they never create one. What the check can and cannot do: [Limits of the round-trip check](confidence.md#limits-of-the-round-trip-check).
 
-## Place one host
+## Place one address
 
-`place_host` says where one remote host belongs on a map. Pass what you know: its GeoIP record, its ASN, and the last placed hop of a traceroute to it. Here GeoIP knows only the country and the network is AWS, so the host goes to the traceroute's last hop, at low confidence:
+`place` says where one address belongs on a map: a remote host or a router, it makes no difference. Pass what you know as a dict. Here GeoIP knows only the country and the network is AWS, so the host goes to the best-placed hop of your traceroute to it, at low confidence:
 
 ```python
 import pewpath
 
-fact = pewpath.place_host({"cc": "US"}, 16509, route=[8.68, 50.11])
+fact = pewpath.place({"geo": {"cc": "US"}, "asn": 16509, "route": [8.68, 50.11]})
 print(fact["value"]["via"], fact["value"]["at"], fact["confidence"])   # traceroute [8.68, 50.11] low
-print(fact["how"][0])   # last placed traceroute hop
+print(fact["how"])   # ['last placed traceroute hop', 'provider network: best prior hop']
 ```
 
-Every argument and result key: [API reference](api.md#placing-a-host).
-
-## Place a host and a router the same way
-
-`place` takes everything known about one address as a dict and returns the same kind of fact. It applies the router-name and exchange rules to hosts too, so a host and a hop with the same evidence get the same place. `place_path` does this for a whole trace and returns copies; it does not change your hops.
+A name is evidence for a host as much as for a router:
 
 ```python
 fact = pewpath.place({"geo": {"lat": 26.14, "lon": -80.12, "radius": 5, "city": "Fort Lauderdale", "cc": "US"},
                       "name": "hundredgige0-0-0-7.core3.tor2.he.net"})
 print(fact["value"]["via"], fact["value"]["city"], fact["confidence"])   # name Toronto high
-
-result = pewpath.place_path(hops, home=[-79.38, 43.65])
-for hop in result["hops"]:
-    print(hop["ip"], hop["place"]["value"]["city"], hop["place"]["how"][0])
 ```
 
-Every key: [API reference](api.md#placing-any-address).
+`how` is a list of short labels meant to be shown as they are. Every evidence and result key: [API reference](api.md#placing-an-address).
 
 ## Guess the exchange between two networks
 

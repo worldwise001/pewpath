@@ -1,4 +1,6 @@
-"""Where does a host sit on a map, and how sure are we? The decision `pewpew` used to make in its front end. Pure.
+"""Internal: the host half of placement, used by `pewpath.place`. Not public API; call `pewpath.place`.
+
+Where does a host sit on a map, and how sure are we? Pure.
 
 `place_host` takes what a caller already knows about one remote host (its GeoIP/hint record, origin ASN, the
 CDN PoPs that serve the caller, the last placed hop of a traceroute to it, a ping time) and returns one fact:

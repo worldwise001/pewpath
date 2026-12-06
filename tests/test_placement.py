@@ -9,7 +9,7 @@ US = {"lat": 37.7, "lon": -97.8, "radius": 1000, "cc": "US"}   # a country centr
 
 class PlaceHostTest(unittest.TestCase):
     def v(self, geo, asn=None, **kw):
-        return pewpath.place_host(geo, asn, **kw)["value"]
+        return placement.place_host(geo, asn, **kw)["value"]
 
     def test_anycast_uses_the_pop_that_serves_you(self):
         v = self.v(dict(US, anycast="cloudflare"), pops=POPS)
@@ -28,20 +28,20 @@ class PlaceHostTest(unittest.TestCase):
         self.assertEqual((v["via"], v["at"], v["unplaced"]), ("traceroute", [2.3, 48.8], False))
 
     def test_edge_by_asn_is_refuted_by_a_slow_ping(self):
-        f = pewpath.place_host(US, 714, rtt=15)
+        f = placement.place_host(US, 714, rtt=15)
         self.assertTrue(f["value"]["edge"] and any("ping fits" in h for h in f["how"]))
-        f = pewpath.place_host(US, 714, rtt=120)
+        f = placement.place_host(US, 714, rtt=120)
         self.assertFalse(f["value"]["edge"])
         self.assertTrue(f["value"]["unplaced"])
         self.assertTrue(any("too slow" in h for h in f["how"]))
-        self.assertEqual(pewpath.place_host(US, 714, rtt=120, route=[2.3, 48.8])["value"]["via"], "traceroute")
+        self.assertEqual(placement.place_host(US, 714, rtt=120, route=[2.3, 48.8])["value"]["via"], "traceroute")
 
     def test_own_datacenter_networks_use_the_best_prior_hop(self):
-        f = pewpath.place_host(US, 16509, route=[2.3, 48.8])
+        f = placement.place_host(US, 16509, route=[2.3, 48.8])
         self.assertEqual((f["value"]["via"], f["value"]["at"]), ("traceroute", [2.3, 48.8]))
         self.assertEqual(f["confidence"], "low")
         self.assertTrue(any("best prior hop" in h for h in f["how"]))
-        self.assertTrue(pewpath.place_host(US, 16509)["value"]["unplaced"])   # no trace: still unplaced
+        self.assertTrue(placement.place_host(US, 16509)["value"]["unplaced"])   # no trace: still unplaced
 
     def test_placed_records_stand(self):
         v = self.v(dict(US, lat=50.1, lon=8.7, radius=50, loc_src="hostname"), 714)
@@ -50,14 +50,14 @@ class PlaceHostTest(unittest.TestCase):
 
     def test_ping_rules_out_a_geoip_position(self):
         geo = {"lat": 35.7, "lon": 139.7, "radius": 20, "city": "Tokyo"}
-        f = pewpath.place_host(geo, 64500, rtt=10, home=[-79.4, 43.7])
+        f = placement.place_host(geo, 64500, rtt=10, home=[-79.4, 43.7])
         self.assertTrue(f["value"]["ping_bad"] and f["value"]["unplaced"])
-        self.assertFalse(pewpath.place_host(geo, 64500, rtt=10)["value"]["ping_bad"])           # home unknown: no claim
-        self.assertFalse(pewpath.place_host(geo, 64500, rtt=None, home=[-79.4, 43.7])["value"]["ping_bad"])
+        self.assertFalse(placement.place_host(geo, 64500, rtt=10)["value"]["ping_bad"])           # home unknown: no claim
+        self.assertFalse(placement.place_host(geo, 64500, rtt=None, home=[-79.4, 43.7])["value"]["ping_bad"])
 
     def test_ping_ruled_out_falls_back_to_the_traceroute(self):
         geo = {"lat": 48.8, "lon": 2.3, "radius": 20, "city": "Paris"}
-        f = pewpath.place_host(geo, 64500, rtt=5, home=[-79.4, 43.7], route=[-79.4, 43.7])
+        f = placement.place_host(geo, 64500, rtt=5, home=[-79.4, 43.7], route=[-79.4, 43.7])
         self.assertEqual((f["value"]["via"], f["value"]["at"], f["value"]["unplaced"]), ("traceroute", [-79.4, 43.7], False))
         self.assertTrue(f["value"]["ping_bad"])
 

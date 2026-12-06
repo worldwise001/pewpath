@@ -30,10 +30,8 @@ print(place["city"])                     # Toronto
 
 The same `hints=mine` argument works on:
 
-- `pewpath.refine_hop_geo(hop, hints=mine)`
-- `pewpath.place_host(geo, asn, hints=mine)`
-- `pewpath.placed_path(hops, hints=mine)`
-- `pewpath.set_geo_conf(hop, hints=mine)`
+- `pewpath.place(evidence, hints=mine)`
+- `pewpath.place_path(hops, hints=mine)`
 - `pewpath.describe_ip(ip, hints=mine)`
 
 `load` returns a new, read-only `Hints` object and changes nothing global. Calls without `hints=` keep using the packaged file.

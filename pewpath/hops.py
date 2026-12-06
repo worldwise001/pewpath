@@ -1,4 +1,6 @@
-"""Hop rules: inferences about a traceroute path, as pure functions over its hop list (no network, no I/O).
+"""Internal, except `annotate_shared_ixs`: the hop half of placement, used by `pewpath.place` and `place_path`.
+
+Hop rules: inferences about a traceroute path, as pure functions over its hop list (no network, no I/O).
 
 A hop is a dict as a caller stores it with a trace: ttl, ip, name, rtt, asn, geo, and the annotations a caller adds
 (`ix` when the address is on an IXP peering LAN). This module only reads and annotates those dicts.
