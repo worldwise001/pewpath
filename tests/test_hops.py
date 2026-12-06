@@ -25,6 +25,22 @@ class SharedExchangesTest(unittest.TestCase):
         self.assertEqual(self.guess(hops)[4], ["AMS-IX", "DE-CIX Frankfurt"])
 
 
+class KansasTest(unittest.TestCase):
+    def hop(self, **kw):
+        return dict({"ttl": 5, "ip": "198.51.100.9", "name": None, "asn": 16509,
+                     "geo": {"lat": 39.10, "lon": -94.58, "radius": 20, "city": "Kansas City", "cc": "US"}}, **kw)
+
+    def test_a_big_providers_router_is_not_placed_on_kansas_city(self):
+        h = pewpath.refine_hop_geo(self.hop())
+        self.assertIsNone(h["geo"])
+        self.assertEqual((h["geo_src"], h["geo_rejected"]["city"]), ("kansas", "Kansas City"))
+
+    def test_other_networks_and_named_routers_keep_their_place(self):
+        self.assertIsNotNone(pewpath.refine_hop_geo(self.hop(asn=64500))["geo"])
+        h = pewpath.refine_hop_geo(self.hop(name="ae1.mci1.example.net"))   # a name that says Kansas City
+        self.assertIsNotNone(h["geo"])
+
+
 class HopPlacementTest(unittest.TestCase):
     def test_exchange_hop_is_placed_at_the_exchange_not_its_owners_hq(self):
         h = pewpath.refine_hop_geo(hop(5, 64500, geo={"lat": 37.75, "lon": -97.8, "radius": 1000, "cc": "US"},

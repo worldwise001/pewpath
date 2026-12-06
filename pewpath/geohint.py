@@ -229,6 +229,18 @@ def contradicts(geo, place, km=500):
     return distance_km(geo["lat"], geo["lon"], place["lat"], place["lon"]) > km
 
 
+# where GeoIP databases put an address they cannot place: Kansas City, or the middle of the US
+KANSAS_SPOTS = ((39.10, -94.58, 80), (37.75, -97.82, 150), (39.5, -98.4, 150))   # lat, lon, km
+
+
+def is_kansas_guess(geo):
+    """True when a GeoIP fix sits on Kansas City or the US centroid: where databases drop a block they cannot place.
+    Big providers' ranges end up there; their hosts are not."""
+    if not geo or geo.get("lat") is None:
+        return False
+    return any(distance_km(geo["lat"], geo["lon"], la, lo) <= km for la, lo, km in KANSAS_SPOTS)
+
+
 def is_coarse(geo):
     """True when GeoIP only knows the country (or nothing)."""
     return not geo or geo.get("lat") is None or (geo.get("radius") or 0) >= 500 or not geo.get("city")

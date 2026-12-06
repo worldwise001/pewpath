@@ -11,6 +11,7 @@ A hop is a dict as a caller stores it with a trace: ttl, ip, name, rtt, asn, geo
   placed_path          the located hops of a trace as map points, and how many hops follow the last one
 """
 from . import geohint
+from . import hints as _hints
 
 # GeoIP fixes from these sources are authoritative: a router name does not override them
 TRUSTED_SRC = ("hint", "cloud")
@@ -60,7 +61,21 @@ def refine_hop_geo(hop, hints=None):
 
     Updates and returns `hop`, and changes nothing else. hints: a hints.Hints; default is the packaged one."""
     _refine(hop, hints)
+    _drop_kansas(hop, hints)
     return set_geo_conf(hop, hints)
+
+
+def _drop_kansas(hop, hints):
+    """A big provider's router GeoIP-placed on Kansas City or the US centroid is a database's shrug: unplace it.
+    A name, an exchange, a cloud range or a hint that chose the place is kept."""
+    g = hop.get("geo") or {}
+    h = hints or _hints.default()
+    big = hop.get("asn") in h.own_datacenter_asns or hop.get("asn") in h.provider_asns
+    if not (big and hop.get("geo_src") in (None, "geoip") and g.get("loc_src") not in TRUSTED_SRC and geohint.is_kansas_guess(g)):
+        return
+    place = geohint.from_hostname(hop["name"], hints=hints)[0] if hop.get("name") else None
+    if not (place and not geohint.contradicts(g, place, NAME_OVERRIDE_KM)):   # the router's own name agreeing keeps it
+        hop["geo_rejected"], hop["geo"], hop["geo_src"] = g, None, "kansas"
 
 
 def _refine(hop, hints):
