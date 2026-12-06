@@ -3,7 +3,8 @@
 A hop is a dict as a caller stores it with a trace: ttl, ip, name, rtt, asn, geo, and the annotations a caller adds
 (`ix` when the address is on an IXP peering LAN). This module only reads and annotates those dicts.
 
-  set_geo_conf         say how far to trust a hop's placement: "high", or "low" for plain GeoIP of a router
+  set_geo_conf         say how far to trust a hop's placement: "high", "medium" or "low" (plain GeoIP of a router)
+  corroborate_geo      raise a "low" hop to "medium" when a better-placed hop of the same network is near
   refine_hop_geo       place a hop from its router name or the exchange it sits on, when GeoIP is only coarse
   annotate_shared_ixs  at an AS boundary, name the exchanges both networks are members of (a hint, not proof)
   drop_impossible_geo  drop placements that the round-trip times rule out (a 22 ms hop is not in Jakarta)
@@ -15,6 +16,8 @@ from . import geohint
 TRUSTED_SRC = ("hint", "cloud")
 # a name that says "Toronto" outranks a GeoIP fix this far away (a registrant's town is a few hundred km off)
 NAME_OVERRIDE_KM = 150
+# GeoIP databases whose fixes are this close agree with each other (see geo_votes)
+AGREE_KM = 300
 
 
 def set_geo_conf(hop, hints=None):
@@ -22,7 +25,11 @@ def set_geo_conf(hop, hints=None):
 
     GeoIP of a router address is a hint, not a fact: it is often the owner's registered address, or stale.
     A placement is "high" when something other than plain GeoIP chose it (a router name, an exchange, a cloud
-    range or a hint) or when the router's name puts it where GeoIP does. Plain GeoIP that nothing confirms is "low".
+    range or a hint) or when the router's name puts it where GeoIP does. Plain GeoIP that nothing confirms is "low",
+    or "medium" when the caller looked the address up in several GeoIP databases (`geo["geo_votes"]`, a list of
+    {lat, lon}) and they agree within 300 km. Databases often share one registry source, so agreement is weaker
+    than a name; a spread of more than 300 km is "low", and so is a hop whose own ASN differs from the one the
+    database implies (`geo["asn"]`): the block was probably resold.
     """
     g = hop.get("geo") or {}
     if g.get("lat") is None:
@@ -32,7 +39,16 @@ def set_geo_conf(hop, hints=None):
     else:
         place = geohint.from_hostname(hop["name"], hints=hints)[0] if hop.get("name") else None
         agrees = place and not geohint.contradicts(g, place, NAME_OVERRIDE_KM)
-        hop["geo_conf"] = "high" if agrees and not geohint.is_coarse(g) else "low"
+        votes = [v for v in g.get("geo_votes") or () if v.get("lat") is not None]
+        spread = max((geohint.distance_km(a["lat"], a["lon"], b["lat"], b["lon"]) for i, a in enumerate(votes) for b in votes[i + 1:]),
+                     default=None)
+        resold = g.get("asn") and hop.get("asn") and g["asn"] != hop["asn"]
+        if agrees and not geohint.is_coarse(g):
+            hop["geo_conf"] = "high"
+        elif spread is not None and spread <= AGREE_KM and not resold:
+            hop["geo_conf"] = "medium"
+        else:
+            hop["geo_conf"] = "low"
     return hop
 
 
@@ -144,6 +160,22 @@ def annotate_shared_ixs(hops, ix_names):
     return hops
 
 
+def corroborate_geo(hops, km=AGREE_KM):
+    """Raise a "low" hop to "medium" when another hop of the same network (ASN), whose placement is "medium" or
+    "high", sits within `km` of it. One network's wrong fix (a resold block) rarely lands beside its own
+    well-placed routers. It never moves a hop and never copies a place from a neighbour: addresses next to each
+    other can belong to different networks in different cities. Annotates in place and returns `hops`."""
+    placed = [h for h in hops if (h.get("geo") or {}).get("lat") is not None and h.get("asn")]
+    for h in placed:
+        if h.get("geo_conf") != "low":
+            continue
+        g = h["geo"]
+        if any(o is not h and o["asn"] == h["asn"] and o.get("ip") != h.get("ip") and o.get("geo_conf") in ("medium", "high")
+               and geohint.distance_km(g["lat"], g["lon"], o["geo"]["lat"], o["geo"]["lon"]) <= km for o in placed):
+            h["geo_conf"] = "medium"
+    return hops
+
+
 def placed_path(hops, hints=None):
     """{path: [[lon, lat], ...], hops: [[hop, ...], ...], tail: n} for the hops we could place, or None.
 
@@ -156,6 +188,7 @@ def placed_path(hops, hints=None):
     for h in hops:
         refine_hop_geo(h, hints)  # traces saved before hints existed get them too
     drop_impossible_geo(hops)
+    corroborate_geo(hops)
     for n, h in enumerate(hops):
         g = h.get("geo") or {}
         if g.get("lat") is None or (g.get("radius") or 0) >= 500 or g.get("anycast"):

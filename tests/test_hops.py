@@ -164,6 +164,29 @@ class GeoConfidenceTest(unittest.TestCase):
         pewpath.drop_impossible_geo([pewpath.refine_hop_geo(h) for h in hops])
         self.assertTrue(all("geo_conf" not in h for h in hops if h["geo_src"] == "rtt"))
 
+    def test_databases_that_agree_make_plain_geoip_medium_and_a_spread_keeps_it_low(self):
+        near = [{"lat": 40.7, "lon": -74.0}, {"lat": 40.9, "lon": -73.8}]
+        far = [{"lat": 40.7, "lon": -74.0}, {"lat": 51.5, "lon": -0.1}]
+        self.assertEqual(self.conf(geo=dict(self.NYC, geo_votes=near)), "medium")
+        self.assertEqual(self.conf(geo=dict(self.NYC, geo_votes=far)), "low")
+        self.assertEqual(self.conf(geo=dict(self.NYC, geo_votes=near[:1])), "low")        # one database proves nothing
+        self.assertEqual(self.conf(geo=dict(self.NYC, geo_votes=near, asn=64500), asn=64999), "low")   # resold block
+        self.assertEqual(self.conf(geo=dict(self.NYC, geo_votes=near, asn=64500), asn=64500), "medium")
+        # a name still outranks the vote
+        self.assertEqual(self.conf(name="core1.nyc2.example.net", geo=dict(self.NYC, geo_votes=far)), "high")
+
+    def test_a_same_network_neighbour_corroborates_but_does_not_lend_a_place(self):
+        lax = {"lat": 34.05, "lon": -118.24, "radius": 5, "cc": "US", "city": "Los Angeles"}
+        pas = {"lat": 34.15, "lon": -118.14, "radius": 5, "cc": "US", "city": "Pasadena"}
+        hops = [hop(1, 64500, name="core1.lax1.example.net", geo=dict(lax)), hop(2, 64500, geo=dict(pas)),
+                hop(3, 64501, geo=dict(pas)), hop(4, 64500, geo=dict(self.NYC))]
+        for h in hops:
+            pewpath.refine_hop_geo(h)
+        pewpath.corroborate_geo(hops)
+        self.assertEqual([h["geo_conf"] for h in hops], ["high", "medium", "low", "low"])   # other network, far away: unchanged
+        self.assertEqual(hops[3]["geo"]["city"], "New York")
+        self.assertEqual(pewpath.corroborate_geo([hop(1, geo=dict(pas))])[0].get("geo_conf"), None)
+
     def test_placed_path_reports_it(self):
         coarse = {"cc": "DE", "radius": 1000, "lat": 51, "lon": 9}
         r = pewpath.placed_path([hop(1, geo=dict(self.NYC)), hop(2, name="core1.fra1.example.net", geo=coarse)])
