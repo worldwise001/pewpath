@@ -6,7 +6,8 @@
 | --- | --- |
 | `from_hostname(name, expect_cc=None, hints=None)` | Place and matching rule for one hostname, or `(None, None)`. |
 | `city_lookup(city, cc=None)` | Look up a city in the built-in gazetteer. |
-| `refine_hop_geo(hop, hints=None)` | Update one hop's `geo` and `geo_src` in place. |
+| `refine_hop_geo(hop, hints=None)` | Update one hop's `geo`, `geo_src` and `geo_conf` in place. |
+| `set_geo_conf(hop, hints=None)` | Set `geo_conf`: `"high"`, or `"low"` for plain GeoIP of a router. |
 | `drop_impossible_geo(hops, slack_km=100)` | Unplace hops that the round-trip times rule out. |
 | `placed_path(hops, hints=None)` | Refine every hop, drop impossible ones, then return the map points. |
 | `annotate_shared_ixs(hops, ix_names)` | Set `ix_guess` at network boundaries. |
@@ -17,7 +18,7 @@
 
 - `pewpath.geohint.PLACES`: the gazetteer of cities.
 - `pewpath.geohint.is_coarse(geo)`: true when a GeoIP fix only knows the country, or nothing.
-- `pewpath.geohint.contradicts(geo, place)`: true when a GeoIP fix and a place are more than 500 km apart.
+- `pewpath.geohint.contradicts(geo, place)`: true when a GeoIP fix and a place are more than `km` (default 500) apart; `refine_hop_geo` uses 150.
 - `pewpath.hints.default()`: the shared `Hints` built from the packaged file.
 
 ## State and side effects

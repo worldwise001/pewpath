@@ -7,7 +7,7 @@
 
 Infer where a traceroute path goes, from the router hostnames along it. Pure Python, standard library only, and it never touches the network.
 
-Router names usually say where the router is (`ae1.fra1.example.net` is probably Frankfurt). pewpath reads those names, places hops that GeoIP only knows to the country, and turns the located hops into points you can draw on a map.
+Router names usually say where the router is (`ae1.fra1.example.net` is probably Frankfurt). pewpath reads those names, places hops that GeoIP only knows to the country, and turns the located hops into points you can draw on a map. GeoIP of a router is treated as a weak hint (it is often the owner's registered address): each placed hop carries `geo_conf`, `"low"` for plain GeoIP and `"high"` when a name, exchange or hint chose the place.
 
 > [!WARNING]
 > **Experimental, and written almost entirely by an AI (Claude) under human direction.** It has unit tests, but it hasn't had a careful human review. Its answers are inferences from hostnames and hints, not ground truth, so treat every placement as a guess. Read the code before relying on it for anything you care about.
