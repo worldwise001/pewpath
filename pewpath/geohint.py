@@ -136,19 +136,33 @@ PLACES = (
     ("Cairo", "EG", 30.04, 31.24, ["cai"], [], ["cairo"]),
 )
 
-_iata_d, _clli_d, _words_d, _city_d = {}, {}, {}, {}
+def airport_icao(cc, iata):
+    """The ICAO code of an airport, when it follows from the IATA code: K+code in the US, C+code for Canada's Y airports.
+    Elsewhere ICAO codes are assigned by region and need a table pewpath does not carry, so this is None."""
+    iata = (iata or "").lower()
+    if cc == "US":
+        return "K" + iata.upper()
+    if cc == "CA" and iata.startswith("y"):
+        return "C" + iata.upper()
+    return None
+
+
+_iata_d, _clli_d, _words_d, _city_d, _icao_d = {}, {}, {}, {}, {}
 for _name, _cc, _lat, _lon, _iata, _clli, _words in PLACES:
     _p = {"city": _name, "cc": _cc, "lat": _lat, "lon": _lon}
     _city_d[_name.lower().replace(" ", "").replace(".", "")] = _p
     for _c in _iata:
         _iata_d.setdefault(_c, _p)
+        _icao = airport_icao(_cc, _c)   # only where the IATA code gives it away
+        if _icao:
+            _icao_d.setdefault(_icao.lower(), _p)
     for _c in _clli:
         _clli_d[_c] = _p
     for _w in _words:
         _words_d[_w] = _p
 
 # read-only views: the gazetteer is constant data, built once at import
-IATA, CLLI, WORDS, BY_CITY = (MappingProxyType(d) for d in (_iata_d, _clli_d, _words_d, _city_d))
+IATA, CLLI, WORDS, BY_CITY, ICAO = (MappingProxyType(d) for d in (_iata_d, _clli_d, _words_d, _city_d, _icao_d))
 
 TOKEN = re.compile(r"[a-z]+")
 
@@ -185,6 +199,9 @@ def from_hostname(name, expect_cc=None, hints=None):
                 if tok in WORDS and len(tok) < 4:
                     # numbered ("tor1", Hurricane Electric's Toronto) is a site code; bare ("tor") is just a word
                     cands.append((2 if raw != tok else 1, WORDS[tok], "hostname"))
+                if len(tok) == 4 and tok in ICAO:
+                    # "kord", "cyyz": an airport code, but four letters is often a word, so only with the country
+                    cands.append((1, ICAO[tok], "ICAO code"))
                 if len(tok) == 3 and tok in IATA:
                     # "lax1", "fra-3", "ord" as a whole token: airport-code convention
                     # numbered ("lax1", "yto20") is the airport-code convention; a bare 3-letter label
@@ -205,7 +222,17 @@ def from_hostname(name, expect_cc=None, hints=None):
 
 def places():
     """The gazetteer as a list of {city, cc, lat, lon} dicts, most important cities first (a map can label a prefix of it)."""
-    return [{"city": c, "cc": cc, "lat": lat, "lon": lon} for c, cc, lat, lon, *_ in PLACES]
+    out = []
+    for c, cc, lat, lon, iata, *_ in PLACES:
+        p = {"city": c, "cc": cc, "lat": lat, "lon": lon}
+        if iata:
+            p["iata"] = iata[0].upper()
+            icao = airport_icao(cc, iata[0])
+            if icao:
+                p["icao"] = icao
+        out.append(p)
+    return out
+
 
 
 def city_lookup(city, cc=None):

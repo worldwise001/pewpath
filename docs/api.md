@@ -8,7 +8,7 @@ Every public function and object, grouped by task. For worked examples, start wi
 | --- | --- |
 | `from_hostname(name, expect_cc=None, hints=None)` | Place and matching rule for one hostname, or `(None, None)`. |
 | `city_lookup(city, cc=None)` | Look up a city in the built-in gazetteer. |
-| `places()` | The gazetteer as a list of `{city, cc, lat, lon}` dicts, most important cities first, so a map can label only the first few. |
+| `places()` | The gazetteer as a list of `{city, cc, lat, lon}` dicts, most important cities first, so a map can label only the first few. A city with an airport code also has `iata` (`"ORD"`) and, where it follows from the IATA code (US `K…`, Canada's `Y` airports `C…`), `icao` (`"KORD"`). |
 
 ## Placing an address
 
@@ -58,7 +58,7 @@ Two checks apply throughout. A round trip too short for the distance removes a p
 | `coarse` | A guess: unplaced, or placed only by registry address. |
 | `approx` | `[lon, lat]` of the vague or rejected point, for a map that shows unplaced addresses on request. |
 | `rejected` | The `geo` record that was thrown out, when one was. |
-| `rule` | The name rule that matched when `via` is `"name"` (`"IATA code"`, `"CLLI code"`, `"hint: ..."`). |
+| `rule` | The name rule that matched when `via` is `"name"` (`"IATA code"`, `"ICAO code"`, `"CLLI code"`, `"hint: ..."`). |
 
 `place_path` returns `{"hops": [...], "path": ...}`. Each hop is a copy of yours with `place` (its fact) plus `geo`, `geo_src` and `geo_conf`. `path` is `None` when no hop has a place, else `{"path": [[lon, lat], ...], "hops": [...], "tail": n}`: the map points in order, the hop summaries at each point (each with the fact's `how`), and how many hops follow the last placed one. Each hop is placed exactly as `place` would place a host with the same evidence. Then the checks that need the rest of the path run: reply times between hops, and a same-network neighbour raising a low confidence. A hop that an earlier run rejected is judged again from its original record.
 

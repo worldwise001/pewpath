@@ -85,5 +85,26 @@ class PlacesTest(unittest.TestCase):
         from pewpath import places
         ps = places()
         self.assertGreater(len(ps), 100)
-        self.assertEqual(set(ps[0]), {"city", "cc", "lat", "lon"})
+        self.assertTrue({"city", "cc", "lat", "lon"} <= set(ps[0]))
         self.assertIn("Toronto", [p["city"] for p in ps])
+
+
+class IcaoTest(unittest.TestCase):
+    def test_four_letter_airport_codes_need_the_country_to_agree(self):
+        place, how = from_hostname("kord-core1.example.net", "US")
+        self.assertEqual((place["city"], how), ("Chicago", "ICAO code"))
+        self.assertEqual(from_hostname("cyyz-edge.example.net", "CA")[0]["city"], "Toronto")
+        self.assertEqual(from_hostname("kord-core1.example.net"), (None, None))   # four letters is often just a word
+        self.assertEqual(from_hostname("kord.example.net", "DE"), (None, None))
+
+    def test_only_codes_that_follow_from_iata_are_derived(self):
+        self.assertEqual(geohint.airport_icao("US", "ord"), "KORD")
+        self.assertEqual(geohint.airport_icao("CA", "yul"), "CYUL")
+        self.assertIsNone(geohint.airport_icao("CA", "abc"))   # not a Y airport
+        self.assertIsNone(geohint.airport_icao("GB", "lhr"))   # EGLL needs a table
+
+    def test_places_carry_the_airport_codes(self):
+        by = {p["city"]: p for p in geohint.places()}
+        self.assertEqual((by["Chicago"]["iata"], by["Chicago"]["icao"]), ("ORD", "KORD"))
+        self.assertEqual(by["London"]["iata"], "LHR")
+        self.assertNotIn("icao", by["London"])
