@@ -1,7 +1,7 @@
 """Location hints for IPs that GeoIP can't place precisely (stdlib only).
 
 Router and server hostnames usually carry a location: IATA airport codes (lax1, fra3,
-ord-2) and, for US and Canadian airports, ICAO codes (kord, cyyz), CLLI city codes used by North American carriers (sttlwa01, chcgil, nycmny), or
+ord-2) and, ICAO codes (kord, cyyz, egll), CLLI city codes used by North American carriers (sttlwa01, chcgil, nycmny), or
 a plain city name (toronto, frankfurt). This module turns a reverse-DNS name into a
 city with coordinates, and checks the guess against the country we already believe the
 IP is in, so short codes inside ordinary words don't send packets to the wrong place.
@@ -9,6 +9,8 @@ IP is in, so short codes inside ordinary words don't send packets to the wrong p
 import math
 import re
 from types import MappingProxyType
+
+from . import _icao as _icao_table
 
 # name, country, lat, lon, IATA codes, CLLI-style prefixes, extra tokens
 PLACES = (
@@ -137,14 +139,10 @@ PLACES = (
 )
 
 def airport_icao(cc, iata):
-    """The ICAO code of an airport, when it follows from the IATA code: K+code in the US, C+code for Canada's Y airports.
-    Elsewhere ICAO codes are assigned by region and need a table pewpath does not carry, so this is None."""
-    iata = (iata or "").lower()
-    if cc == "US":
-        return "K" + iata.upper()
-    if cc == "CA" and iata.startswith("y"):
-        return "C" + iata.upper()
-    return None
+    """The ICAO code of an airport from its IATA code, or None. Comes from the OurAirports table (_icao.py,
+    public domain, airports with scheduled service); metro codes such as NYC or CHI are not airports, so have none.
+    cc is accepted for compatibility: IATA codes are unique worldwide."""
+    return _icao_table.BY_IATA.get((iata or "").lower())
 
 
 _iata_d, _clli_d, _words_d, _city_d, _icao_d = {}, {}, {}, {}, {}
@@ -153,7 +151,7 @@ for _name, _cc, _lat, _lon, _iata, _clli, _words in PLACES:
     _city_d[_name.lower().replace(" ", "").replace(".", "")] = _p
     for _c in _iata:
         _iata_d.setdefault(_c, _p)
-        _icao = airport_icao(_cc, _c)   # only where the IATA code gives it away
+        _icao = airport_icao(_cc, _c)   # only real airports
         if _icao:
             _icao_d.setdefault(_icao.lower(), _p)
     for _c in _clli:

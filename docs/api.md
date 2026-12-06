@@ -8,7 +8,7 @@ Every public function and object, grouped by task. For worked examples, start wi
 | --- | --- |
 | `from_hostname(name, expect_cc=None, hints=None)` | Place and matching rule for one hostname, or `(None, None)`. |
 | `city_lookup(city, cc=None)` | Look up a city in the built-in gazetteer. |
-| `places()` | The gazetteer as a list of `{city, cc, lat, lon}` dicts, most important cities first, so a map can label only the first few. A city with an airport code also has `iata` (`"ORD"`) and, where it follows from the IATA code (US `K…`, Canada's `Y` airports `C…`), `icao` (`"KORD"`). |
+| `places()` | The gazetteer as a list of `{city, cc, lat, lon}` dicts, most important cities first, so a map can label only the first few. A city with an airport code also has `iata` (`"ORD"`) and `icao` (`"KORD"`, `"EGLL"`). |
 
 ## Placing an address
 

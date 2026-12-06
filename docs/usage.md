@@ -20,7 +20,7 @@ When a hostname rule matches, as it does here, `how` is `hint: ` followed by the
 
 `from_hostname` recognises:
 
-- airport codes (`fra1`, `lax1`), and for US and Canadian airports four-letter ICAO codes (`kord`, `cyyz`), which count only when the GeoIP country agrees
+- airport codes (`fra1`, `lax1`), and four-letter ICAO airport codes (`kord`, `cyyz`, `egll`), which count only when the GeoIP country agrees
 - CLLI codes, the city codes North American carriers use (`sttlwa01`)
 - city names (`frankfurt`)
 - vendor naming schemes listed in the packaged `hints.json` (Hurricane Electric, AWS, Tailscale, Apple)

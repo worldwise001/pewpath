@@ -104,14 +104,23 @@ class IcaoTest(unittest.TestCase):
         self.assertEqual(from_hostname("kord-core1.example.net"), (None, None))   # four letters is often just a word
         self.assertEqual(from_hostname("kord.example.net", "DE"), (None, None))
 
-    def test_only_codes_that_follow_from_iata_are_derived(self):
-        self.assertEqual(geohint.airport_icao("US", "ord"), "KORD")
-        self.assertEqual(geohint.airport_icao("CA", "yul"), "CYUL")
-        self.assertIsNone(geohint.airport_icao("CA", "abc"))   # not a Y airport
-        self.assertIsNone(geohint.airport_icao("GB", "lhr"))   # EGLL needs a table
+    def test_airport_icao_from_the_table(self):
+        for iata, icao in (("ord", "KORD"), ("yul", "CYUL"), ("lhr", "EGLL"), ("cdg", "LFPG"), ("fra", "EDDF"),
+                           ("ams", "EHAM"), ("mad", "LEMD"), ("fco", "LIRF"), ("nrt", "RJAA"), ("hkg", "VHHH"),
+                           ("sin", "WSSS"), ("syd", "YSSY"), ("anc", "PANC"), ("gru", "SBGR")):
+            self.assertEqual(geohint.airport_icao(None, iata), icao)
+        self.assertIsNone(geohint.airport_icao("US", "nyc"))   # a metro code, not an airport
+        self.assertIsNone(geohint.airport_icao("CA", "abc"))
+
+    def test_world_icao_tokens_need_the_country_to_agree(self):
+        place, how = from_hostname("egll-core1.example.net", "GB")
+        self.assertEqual((place["city"], how), ("London", "ICAO code"))
+        self.assertEqual(from_hostname("rjaa.example.net", "JP")[0]["city"], "Tokyo")
+        self.assertEqual(from_hostname("vhhh-edge.example.net", "HK")[0]["city"], "Hong Kong")
+        self.assertEqual(from_hostname("egll-core1.example.net"), (None, None))
+        self.assertEqual(from_hostname("egll-core1.example.net", "FR"), (None, None))
 
     def test_places_carry_the_airport_codes(self):
         by = {p["city"]: p for p in geohint.places()}
         self.assertEqual((by["Chicago"]["iata"], by["Chicago"]["icao"]), ("ORD", "KORD"))
-        self.assertEqual(by["London"]["iata"], "LHR")
-        self.assertNotIn("icao", by["London"])
+        self.assertEqual((by["London"]["iata"], by["London"]["icao"]), ("LHR", "EGLL"))
