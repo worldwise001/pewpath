@@ -111,7 +111,34 @@
       "701": "Verizon",
       "702": "Verizon",
       "703": "Verizon",
-      "3320": "Deutsche Telekom"
+      "3320": "Deutsche Telekom",
+      "9009": "M247"
+    },
+    "kind": {
+      "Amazon Web Services": "hosting",
+      "Google Cloud": "hosting",
+      "Oracle Cloud": "hosting",
+      "Linode (Akamai Connected Cloud)": "hosting",
+      "DigitalOcean": "hosting",
+      "OVHcloud": "hosting",
+      "Hetzner": "hosting",
+      "Vultr": "hosting",
+      "Scaleway": "hosting",
+      "Alibaba Cloud": "hosting",
+      "Tencent Cloud": "hosting",
+      "IBM Cloud": "hosting",
+      "Rackspace": "hosting",
+      "M247": "hosting",
+      "Lumen (Level 3)": "transit",
+      "Cogent": "transit",
+      "Hurricane Electric": "transit",
+      "NTT": "transit",
+      "Arelion (Telia)": "transit",
+      "GTT": "transit",
+      "Zayo": "transit",
+      "Tata Communications": "transit",
+      "Sparkle": "transit",
+      "PCCW Global": "transit"
     },
     "hostname": [
       {"pattern": "(^|\\.)compute(-\\d+)?\\.amazonaws\\.com$", "provider": "Amazon Web Services"},
@@ -161,5 +188,12 @@
       {"pattern": "^GTT", "provider": "GTT"},
       {"pattern": "^ZAYO", "provider": "Zayo"}
     ]
+  },
+  "mobile": {"_about": "Mobile carriers: ASNs and AS-name regexes. Mobile addresses are shared and rotate quickly.", "asn": [6167, 21928, 20057], "name": ["\\b(mobile|wireless|cellular|lte)\\b"]},
+  "ptr": {
+    "_about": "Reverse-DNS patterns typical of consumer access (residential), of mobile carriers, and ip-octets names (weak: cloud hosts use them too).",
+    "residential": ["(^|[.-])(dyn|dynamic|dhcp|pool|ppp|pppoe|dsl|adsl|vdsl|cable|cust|customer|residential|broadband|home|client|static-ip)(\\d|[.-])"],
+    "mobile": ["(^|[.-])(mobile|lte|gprs|umts|3g|4g|5g|wap|cgn|cgnat|cellular)(\\d|[.-])"],
+    "octets": ["(^|[^0-9])\\d{1,3}[-.]\\d{1,3}[-.]\\d{1,3}[-.]\\d{1,3}([^0-9]|$)"]
   }
 }

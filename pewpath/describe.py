@@ -7,6 +7,10 @@ absent when there is no evidence for it. Nothing is invented, and nothing is mor
   provider    the operating company or brand: published ranges, then the origin ASN, the registry name, reverse DNS
   cloud       provider, service and region from published cloud/CDN ranges
   exchange    the exchange whose peering LAN holds the address (exact); or, from two ASNs, a weak guess
+  anonymizer  Tor exit or relay, VPN or proxy, from published lists you pass in; 'hosting' (a datacenter address) from the
+              provider table is weak evidence and says nothing about use
+  reputation  the blocklists that list the address: 'listed' is not 'malicious' (false positives, shared and stale entries)
+  network_type residential | mobile | datacenter | other, with `detail`; an access ISP alone is only a weak 'residential'
   place       from the router name, an exchange, a cloud region, a hint or GeoIP, with `geo_conf` semantics
   datacenter  candidate facilities of the provider's ASNs, consistent with the place and the round-trip bound
 
@@ -15,7 +19,7 @@ measured, so neither alone makes a candidate list "the" answer.
 """
 import ipaddress
 
-from . import datasets, geohint
+from . import datasets, geohint, iplist
 from . import hints as hints_mod
 from .hops import drop_impossible_geo, refine_hop_geo
 
@@ -95,7 +99,7 @@ def _hint_prefix(ip, h):
 
 
 def describe_ip(ip, *, asn=None, geo=None, name=None, rtt=None, data=None, hints=None,
-                as_name=None, prev_asn=None, origin=None):
+                as_name=None, prev_asn=None, origin=None, now=None):
     """Probable facts about one address, as a dict of facts (see the module docstring); `{}` for a bad address.
 
     asn / as_name   origin ASN and the registry's name for it (e.g. "AMAZON-02"), if you have them
@@ -105,6 +109,7 @@ def describe_ip(ip, *, asn=None, geo=None, name=None, rtt=None, data=None, hints
     prev_asn        the network before this one on a path: lets two ASNs suggest a shared exchange
     data            a datasets.Bundle (or dict with facilities / exchanges / cloud); parts you omit are skipped
     hints           a pewpath.Hints (default: the packaged one)
+    now             epoch seconds: lets facts say how old a list was when you fetched it (`how`: 'fetched 2h ago')
     """
     try:
         ipaddress.ip_address(ip)
@@ -140,6 +145,21 @@ def describe_ip(ip, *, asn=None, geo=None, name=None, rtt=None, data=None, hints
     prov = _provider(ip, asn, name, as_name, cloud, h)
     if prov:
         out["provider"] = prov
+    anon = iplist.matches(data.lists, ip, iplist.ANON_KINDS)
+    fact = _anonymizer(anon, prov, h, now)
+    if fact:
+        out["anonymizer"] = fact
+    listed = iplist.matches(data.lists, ip, (iplist.BLOCKLIST,))
+    if listed:
+        def line(li):
+            t = iplist.age(li.fetched_at, now)
+            return f"on {li.name}" + (f" (level {li.level})" if li.level else "") + (f", list fetched {t} ago" if t else "")
+        out["reputation"] = _fact([{"name": li.name, "level": li.level, "kind": li.kind} for li in listed], "medium",
+                                  *(line(li) for li in listed),
+                                  "listed is not malicious: blocklists have false positives, shared addresses and stale entries")
+    nt = _network_type(asn, as_name, name, cloud, prov, anon, h, data)
+    if nt:
+        out["network_type"] = nt
 
     # ---- place: the same inference as a traceroute hop, plus the evidence that only a single address has
     hop = {"ip": ip, "name": name or "", "asn": asn, "geo": dict(geo or {})}
@@ -219,3 +239,68 @@ def _datacenter(fac, asn, h, place, geo, rtt, origin):
         how.append(f"{len(keep)} candidates, nearest {MAX_CANDIDATES} shown")
     how.append("presence in a facility is not proof the address is there")
     return _fact(cands, conf, *how)
+
+
+def _provider_kind(prov, h):
+    return h.provider_kinds.get(prov["value"]) if prov else None
+
+
+def _anonymizer(matched, prov, h, now):
+    if matched:
+        top = matched[0]
+        tor = top.kind.startswith("tor-")
+        val = {"kind": top.kind}
+        if not tor:
+            val["name"] = top.name
+        how = [f"{li.name} lists this address" + (f", fetched {iplist.age(li.fetched_at, now)} ago" if iplist.age(li.fetched_at, now) else "")
+               for li in matched]
+        return _fact(val, "high" if tor else "medium", *how)
+    if _provider_kind(prov, h) == "hosting":
+        return _fact({"kind": "hosting"}, "low", f"datacenter address: {prov['value']} is a hosting provider",
+                     "says nothing about whether it is a VPN or proxy")
+    return None
+
+
+def _network_type(asn, as_name, name, cloud, prov, anon, h, data):
+    """residential | mobile | datacenter | other, strongest evidence first; see the module docstring for the limits."""
+    def fact(value, conf, detail, *how):
+        f = _fact(value, conf, *how)
+        if detail:
+            f["detail"] = detail
+        return f
+    net = data.networks.get(asn) if data.networks and asn else None
+    info = net.info_type if net else ""
+    ptr_mobile = name and any(rx.search(name) for rx in h.ptr["mobile"])
+    ptr_res = name and any(rx.search(name) for rx in h.ptr["residential"])
+    ptr_oct = name and any(rx.search(name) for rx in h.ptr["octets"]) and not any(rx.search(name) for rx, _ in h.provider_hosts)
+    mobile_asn = asn in h.mobile_asns or (as_name and any(rx.search(as_name) for rx in h.mobile_names))
+    kind = _provider_kind(prov, h)
+    if anon:
+        li = anon[0]
+        return fact("datacenter", "high" if li.kind.startswith("tor-") else "medium", "anonymizer",
+                    f"listed as {li.kind} ({li.name}): not a home connection even if the network is an access ISP")
+    if cloud:
+        return fact("datacenter", "high", "cdn" if cloud.get("cdn") else "cloud", "inside a published cloud/CDN range")
+    if kind == "hosting":
+        return fact("datacenter", "medium", "hosting", f"{prov['value']} is a hosting provider")
+    if mobile_asn or ptr_mobile:
+        why = ["mobile carrier network" if mobile_asn else "", "reverse DNS looks like a mobile pool" if ptr_mobile else ""]
+        return fact("mobile", "medium", "mobile carrier", *why, "mobile addresses are shared and rotate quickly")
+    if info == "Content":
+        return fact("datacenter", "low", "content network", "PeeringDB lists the network as Content")
+    if ptr_res:
+        return fact("residential", "medium", "access", "reverse DNS looks like a consumer access pool (dynamic, dhcp, dsl, cable...)",
+                    "business lines use such names too")
+    if info == "Cable/DSL/ISP":
+        return fact("residential", "low", "residential or business access", "PeeringDB lists the network as Cable/DSL/ISP",
+                    "access networks carry both home and business lines")
+    other = {"Enterprise": "business", "Educational/Research": "education", "NSP": "backbone", "Non-Profit": "non-profit",
+             "Government": "government", "Network Services": "backbone", "Route Server": "backbone"}.get(info)
+    if other:
+        return fact("other", "low", other, f"PeeringDB lists the network as {info}")
+    if kind == "transit":
+        return fact("other", "low", "backbone", f"{prov['value']} is a transit carrier")
+    if ptr_oct:
+        return fact("residential", "low", "residential or business access", "reverse DNS embeds the address, as consumer pools often do",
+                    "cloud and hosting hosts do this too")
+    return None

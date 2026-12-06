@@ -60,6 +60,9 @@ class Hints:
             self.provider_asns = MappingProxyType(dict(self.provider_asns))
             self.provider_clouds = MappingProxyType(dict(self.provider_clouds))
             self.provider_hosts, self.provider_names = tuple(self.provider_hosts), tuple(self.provider_names)
+            self.provider_kinds = MappingProxyType(dict(self.provider_kinds))
+            self.mobile_asns, self.mobile_names = frozenset(self.mobile_asns), tuple(self.mobile_names)
+            self.ptr = MappingProxyType({k: tuple(v) for k, v in self.ptr.items()})
             self.files, self.errors = tuple(self.files), tuple(self.errors)
             object.__setattr__(self, "_frozen", True)
         return self
@@ -69,6 +72,9 @@ class Hints:
         self.prefixes = []        # [(cidr, place, label)]: the caller builds its own lookup from these
         self.rules = []           # [(compiled, spec)]
         self.provider_asns, self.provider_clouds = {}, {}   # ASN -> provider name; cloud-range key -> provider name
+        self.provider_kinds = {}   # provider name -> hosting | transit | vpn
+        self.mobile_asns, self.mobile_names = set(), []   # mobile carriers: ASNs and AS-name regexes
+        self.ptr = {"residential": [], "mobile": [], "octets": []}   # compiled reverse-DNS patterns
         self.provider_hosts, self.provider_names = [], []   # [(compiled, provider)] on reverse DNS / on the registry AS name
         self.files, self.errors = [], []
 
@@ -116,6 +122,18 @@ class Hints:
                 self.provider_asns[int(str(asn).upper().removeprefix("AS"))] = str(name)
             except ValueError:
                 self.errors.append(f"bad provider asn {asn!r}")
+        self.provider_kinds.update({str(k): str(v) for k, v in (prov.get("kind") or {}).items()})
+        mob = d.get("mobile") or {}
+        for a in mob.get("asn") or ():
+            if isinstance(a, int):
+                self.mobile_asns.add(a)
+        for key, into in (("name", self.mobile_names), *((k, self.ptr[k]) for k in self.ptr)):
+            src = mob if key == "name" and into is self.mobile_names else (d.get("ptr") or {})
+            for pat in src.get(key) or ():
+                try:
+                    into.append(re.compile(pat, re.I))
+                except (re.error, TypeError) as e:
+                    self.errors.append(f"pattern {pat!r}: {e}")
         self.provider_clouds.update({str(k): str(v) for k, v in (prov.get("cloud") or {}).items()})
         for key, into in (("hostname", self.provider_hosts), ("name", self.provider_names)):
             for spec in prov.get(key) or []:
