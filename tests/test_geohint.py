@@ -62,3 +62,12 @@ class HostnameTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlacesTest(unittest.TestCase):
+    def test_places_lists_the_gazetteer(self):
+        from pewpath import places
+        ps = places()
+        self.assertGreater(len(ps), 100)
+        self.assertEqual(set(ps[0]), {"city", "cc", "lat", "lon"})
+        self.assertIn("Toronto", [p["city"] for p in ps])

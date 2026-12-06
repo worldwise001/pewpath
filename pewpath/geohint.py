@@ -203,6 +203,11 @@ def from_hostname(name, expect_cc=None, hints=None):
     return (dict(best[1]), best[2]) if best else (None, None)
 
 
+def places():
+    """The gazetteer as a list of {city, cc, lat, lon} dicts, most important cities first (a map can label a prefix of it)."""
+    return [{"city": c, "cc": cc, "lat": lat, "lon": lon} for c, cc, lat, lon, *_ in PLACES]
+
+
 def city_lookup(city, cc=None):
     p = BY_CITY.get((city or "").lower().replace(" ", "").replace(".", ""))
     if p and (not cc or p["cc"] == cc):
