@@ -1,5 +1,6 @@
 import unittest
 
+import pewpath
 from pewpath import geohint
 from pewpath.geohint import city_lookup, from_hostname, is_coarse
 
@@ -40,6 +41,15 @@ class HostnameTest(unittest.TestCase):
             self.assertEqual(geohint.from_hostname(host, "US")[0]["city"], city)
         self.assertEqual(self.city("core1.fra1.he.net"), "Frankfurt")
         self.assertIsNone(self.city("ash1.example.net"))
+
+    def test_github_load_balancer_airport_follows_the_dashed_address(self):
+        place, how = from_hostname("lb-140-82-113-4-iad.github.com")
+        self.assertEqual((place["city"], how), ("Ashburn", "hint: GitHub load balancers"))
+        self.assertEqual(from_hostname("lb-140-82-112-3-sea.github.com")[0]["city"], "Seattle")
+        self.assertIsNone(from_hostname("lb-1-2-3-4-xyz.github.com")[0])   # not an airport
+        geo = {"lat": 37.77, "lon": -122.42, "radius": 300, "city": "San Francisco", "cc": "US", "loc_src": "registry"}
+        fact = pewpath.place({"geo": geo, "asn": 36459, "name": "lb-140-82-113-4-iad.github.com"})
+        self.assertEqual((fact["value"]["via"], fact["value"]["city"]), ("name", "Ashburn"))   # the registry's San Francisco loses
 
     def test_akamai_fabric_site_is_the_label_before_fab(self):
         # tor02 is a top-of-rack switch in the tyo02 site, not Toronto

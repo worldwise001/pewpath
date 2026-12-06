@@ -34,6 +34,7 @@
     "394018": {"city": "Seattle", "cc": "US", "name": "ARIN (SEA site)"}
   },
   "hostname": [
+    {"note": "GitHub load balancers: lb-<address with dashes>-<airport>.github.com (lb-140-82-113-4-iad)", "pattern": "^lb-\\d+-\\d+-\\d+-\\d+-([a-z]{3})\\.github\\.com$", "iata": 1},
     {
       "note": "Akamai fabric routers: <device>.<rack>.<site>.fab.netarch.akamai.com. The site (tyo02) is the airport code; tor02 is a top-of-rack switch, not Toronto",
       "pattern": "\\.([a-z]{3})\\d+\\.fab\\.netarch\\.akamai\\.com$",
