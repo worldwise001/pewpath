@@ -250,3 +250,24 @@ class StaleAkamaiTest(unittest.TestCase):
         tokyo = self.hop(13, "ae13.r02.tyo03.icn.netarch.akamai.com", 234, 35.68, 139.69, "Tokyo", "IATA code")
         tempe = self.hop(21, "a23-206-5-233.deploy.static.akamaitechnologies.com", 330, 33.42, -111.91, "Tempe")   # 96 ms later
         self.assertEqual(pewpath.place_path([tokyo, tempe])["hops"][1]["place"]["value"]["city"], "Tempe")
+
+
+class HetznerTest(unittest.TestCase):
+    def test_hetzner_without_a_city_is_placed_in_germany_at_low_confidence(self):
+        f = pewpath.place({"asn": 24940, "geo": {"cc": "DE", "radius": 1000}})
+        self.assertEqual((f["value"]["via"], f["value"]["city"], f["value"]["cc"], f["confidence"]), ("asn", "Nuremberg", "DE", "low"))
+        self.assertIn("Germany", f["how"][0])
+
+    def test_a_real_geoip_city_wins(self):
+        geo = {"lat": 60.17, "lon": 24.94, "radius": 20, "city": "Helsinki", "cc": "FI"}
+        self.assertEqual(pewpath.place({"asn": 24940, "geo": geo})["value"]["city"], "Helsinki")
+
+    def test_a_hints_pin_can_carry_its_own_confidence_and_wording(self):
+        import json
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "h.json")
+            json.dump({"asn": {"64500": {"city": "Toronto", "cc": "CA", "confidence": "high", "note": "AS64500 is one office"}}}, open(path, "w"))
+            f = pewpath.place({"asn": 64500, "geo": {"cc": "CA", "radius": 1000}}, hints=pewpath.load([path]))
+        self.assertEqual((f["confidence"], f["how"]), ("high", ["AS64500 is one office"]))

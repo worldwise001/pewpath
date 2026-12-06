@@ -85,8 +85,8 @@ def _place(e, h):
     else:
         site = h.asn_places.get(e.get("asn"))
         if site and geohint.is_coarse(g) and (g or {}).get("loc_src") in (None, "country", "edge"):
-            chosen = ("asn", [site["lon"], site["lat"]], site.get("city"), site.get("cc"), "medium",
-                      "network's only site (hints)", None)
+            chosen = ("asn", [site["lon"], site["lat"]], site.get("city"), site.get("cc"), site.get("confidence", "medium"),
+                      site.get("note", "network's only site (hints)"), None)
     if chosen:
         via, at, city, cc, conf, said, rule = chosen
         radius = g.get("radius") if g and via != "asn" else 100

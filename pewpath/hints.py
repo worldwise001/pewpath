@@ -113,6 +113,10 @@ class Hints:
                 self.own_datacenter_asns.add(n)
             p = _place(spec)
             if p:
+                if spec.get("note"):
+                    p["note"] = str(spec["note"])
+                if spec.get("confidence") in ("low", "medium", "high"):
+                    p["confidence"] = spec["confidence"]
                 self.asn_places[n] = p
         for cidr, spec in (d.get("prefix") or {}).items():
             p = _place(spec)

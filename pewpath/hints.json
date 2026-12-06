@@ -16,6 +16,11 @@
     "13335": {"own_datacenter": true, "name": "Cloudflare"},
     "209242": {"own_datacenter": true, "name": "Cloudflare"},
     "12222": {"own_datacenter": true, "name": "Akamai Technologies"},
+    "24940": {
+      "name": "Hetzner",
+      "note": "Hetzner: mostly datacenters in Germany (hints)",
+      "city": "Nuremberg", "cc": "DE", "confidence": "low"
+    },
     "16276": {"own_datacenter": true, "name": "OVHcloud"},
     "35540": {"own_datacenter": true, "name": "OVHcloud"},
     "20940": {"kind": "edge", "own_datacenter": true, "name": "Akamai International"},
