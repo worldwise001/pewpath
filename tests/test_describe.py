@@ -199,6 +199,17 @@ class DescribeTest(unittest.TestCase):
         pewpath.describe_ip("192.0.2.200", geo=geo, name="ae1.fra1.example.net")
         self.assertEqual(geo, before)
 
+    def test_a_name_with_the_address_in_it_is_not_residential_on_a_cdn_or_known_provider(self):
+        name = "cdn-185-199-108-153.github.com"
+        fastly = pewpath.describe_ip("185.199.108.153", asn=54113, as_name="FASTLY - Fastly, Inc., US", name=name)
+        self.assertNotIn("network_type", fastly)
+        aws = pewpath.describe_ip("198.51.100.5", asn=16509, name="ec2-198-51-100-5.compute.amazonaws.com")
+        self.assertNotEqual((aws.get("network_type") or {}).get("value"), "residential")
+        # a network with no known role still gets the weak guess
+        home = pewpath.describe_ip("198.51.100.77", asn=64999, name="198-51-100-77.example-isp.net")
+        self.assertEqual(home["network_type"]["value"], "residential")
+        self.assertEqual(home["network_type"]["confidence"], "low")
+
     def test_cloud_module_tables_cover_known_regions(self):
         self.assertIn("eu-central-1", cloud.AWS_REGIONS)
         self.assertIn("europe-west3", cloud.GCP_REGIONS)

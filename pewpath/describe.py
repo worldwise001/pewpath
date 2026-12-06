@@ -19,7 +19,7 @@ measured, so neither alone makes a candidate list "the" answer.
 """
 import ipaddress
 
-from . import datasets, geohint, iplist
+from . import datasets, geohint, iplist, placement
 from . import hints as hints_mod
 from .hops import drop_impossible_geo, refine_hop_geo
 
@@ -274,7 +274,11 @@ def _network_type(asn, as_name, name, cloud, prov, anon, h, data):
     info = net.info_type if net else ""
     ptr_mobile = name and any(rx.search(name) for rx in h.ptr["mobile"])
     ptr_res = name and any(rx.search(name) for rx in h.ptr["residential"])
-    ptr_oct = name and any(rx.search(name) for rx in h.ptr["octets"]) and not any(rx.search(name) for rx, _ in h.provider_hosts)
+    # a name that embeds the address is only a guess at a consumer pool: a known provider or a CDN / edge / anycast network
+    # (cdn-185-199-108-153.github.com on Fastly) names its servers that way too
+    content = bool(prov) or asn in h.own_datacenter_asns or asn in h.edge_asns or asn in placement.EDGE_ASNS or placement.anycast_asn(asn, h)
+    ptr_oct = (name and any(rx.search(name) for rx in h.ptr["octets"]) and not content
+               and not any(rx.search(name) for rx, _ in h.provider_hosts))
     mobile_asn = asn in h.mobile_asns or (as_name and any(rx.search(as_name) for rx in h.mobile_names))
     kind = _provider_kind(prov, h)
     if anon:
