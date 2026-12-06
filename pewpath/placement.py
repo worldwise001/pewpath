@@ -59,12 +59,12 @@ def place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, 
     prov = g["anycast"] if isinstance(g.get("anycast"), str) else g.get("cdn") or pop_asn.get(asn)
     pop = pops.get(prov) if prov else None
     pop = pop if pop and pop.get("lat") is not None else None
-    # our own traceroute beats a centroid, but not for networks whose hosts answer from inside their own
-    # datacenters: the last hop we can place is a transit router on the way, not them
+    # our own traceroute beats a centroid. For networks whose hosts answer from inside their own datacenters the
+    # hop we can place is the nearest one before them (an ingress router or metro), so it is used, at low confidence
     own_dc = asn in h.own_datacenter_asns
-    routed = bool(vague and not pop and not own_dc and route)
-    if vague and not pop and own_dc and route:
-        how.append("traceroute not used: this network's hosts answer from inside its own datacenters")
+    routed = bool(vague and not pop and route)
+    if routed and own_dc:
+        how.append("provider network with no location of its own: placed at the best hop before it")
     edge = not anycast and not routed and (bool(g.get("edge")) or bool(g.get("cdn")) or (vague and (asn in EDGE_ASNS or asn in h.edge_asns)))
     use_pop = pop if (anycast or edge) else None
     via = ("pop" if use_pop else "anycast" if anycast else "traceroute" if routed else "edge" if edge

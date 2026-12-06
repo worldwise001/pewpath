@@ -68,7 +68,7 @@ Facts about a network, keyed by AS number:
 - `{"36183": {"kind": "edge"}}` marks a CDN or edge network. It appears in `Hints.edge_asns`.
 - `"kind": "anycast"` works the same way and appears in `Hints.anycast_asns`.
 - `"own_datacenter": true` marks a network large enough to run its own datacenters (AWS, Google, Microsoft, Meta, GitHub, Cloudflare, Akamai, OVHcloud). It appears in `Hints.own_datacenter_asns` and combines with `kind`.
-  - Hosts of such a network answer from inside those datacenters, so the last traceroute hop we can place is a transit router on the way to the host. Callers should not use that hop to place the host.
+  - Hosts of such a network answer from inside those datacenters, so the last traceroute hop we can place is only the best hop before the host. `place_host` uses it, at low confidence, when GeoIP gives nothing finer than a country.
 - Adding `city` and `cc` pins the ASN to one place. It appears in `Hints.asn_places`.
 
 ### `prefix`

@@ -52,7 +52,7 @@ It returns one fact, `{value, confidence, how}`. `confidence` is `"high"` when a
 | `ping_bad` | A ping time from `home` rules out the GeoIP position (also sets `unplaced`). |
 | `coarse` | A guess: unplaced, or placed only by registry address. |
 
-When the GeoIP record is country-level or missing (no `lat`, or a `radius` of 500 km or more), and nothing better placed it (anycast, a CDN, a located `loc_src` or a matching PoP), `place_host` falls back to `route`. The exception is a network marked `own_datacenter` in the [hints](hints.md#asn). Its hosts answer from inside its own datacenters, so the last placed hop of a traceroute is a transit router on the way to the host, and `route` is left unused.
+When the GeoIP record is country-level or missing (no `lat`, or a `radius` of 500 km or more), and nothing better placed it (anycast, a CDN, a located `loc_src` or a matching PoP), `place_host` falls back to `route`. For a network marked `own_datacenter` in the [hints](hints.md#asn), the host answers from inside its own datacenters, so the placed hop is only the nearest one before it. It is still used, at low confidence, and `how` says so.
 
 `ping_rules_out(home, ll, rtt, radius=0, slack=100)` is the check behind `ping_bad`. It is true when a round trip from `home` is too short to reach `ll` at light-in-fibre speed. `home` and `ll` are `[lon, lat]`, `rtt` is in milliseconds, `radius` is the error radius of `ll` in km and `slack` is extra km allowed on top.
 

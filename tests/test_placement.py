@@ -27,10 +27,12 @@ class PlaceHostTest(unittest.TestCase):
         v = self.v(US, 64500, route=[2.3, 48.8])
         self.assertEqual((v["via"], v["at"], v["unplaced"]), ("traceroute", [2.3, 48.8], False))
 
-    def test_own_datacenter_networks_ignore_the_traceroute(self):
+    def test_own_datacenter_networks_use_the_best_prior_hop(self):
         f = pewpath.place_host(US, 16509, route=[2.3, 48.8])
-        self.assertNotEqual(f["value"]["via"], "traceroute")
-        self.assertTrue(any("own datacenters" in h for h in f["how"]))
+        self.assertEqual((f["value"]["via"], f["value"]["at"]), ("traceroute", [2.3, 48.8]))
+        self.assertEqual(f["confidence"], "low")
+        self.assertTrue(any("best hop before it" in h for h in f["how"]))
+        self.assertTrue(pewpath.place_host(US, 16509)["value"]["unplaced"])   # no trace: still unplaced
 
     def test_placed_records_stand(self):
         v = self.v(dict(US, lat=50.1, lon=8.7, radius=50, loc_src="hostname"), 714)
