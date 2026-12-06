@@ -153,8 +153,8 @@ def place_path(hops, home=None, hints=None):
     """Place every hop of one traceroute. Returns {"hops": [...], "path": {...} or None}; `hops` is not changed.
 
     Each returned hop is a copy with `place` (the fact `place` returns for it) and the `geo`, `geo_src` and
-    `geo_conf` the hop functions use. `path` is what `placed_path` returns: the map points, the hops at each, and
-    how many hops follow the last placed one.
+    `geo_conf` the hop functions use. `path` is what `placed_path` returns: the map points, the hops at each (each
+    summary also carries the fact's `how`), and how many hops follow the last placed one.
 
     A hop is placed exactly as `place` would place a host with the same evidence. Then the checks that need the
     rest of the path run: two hops cannot be further apart than their reply times allow, and a low-confidence hop
@@ -198,4 +198,9 @@ def place_path(hops, home=None, hints=None):
                                cc=v["cc"], ping_bad=True, approx=v["at"], rejected=c.get("geo_rejected"))
         elif v["via"] == "geoip" and c.get("geo_conf"):
             f["confidence"] = c["geo_conf"]   # a same-network neighbour may have raised it
+    if path:   # the hop summaries at each map point say how the hop was placed, in the fact's own words
+        facts = {(c.get("ttl"), c.get("ip")): c["place"] for c in out}
+        for group in path["hops"]:
+            for s in group:
+                s["how"] = list((facts.get((s["ttl"], s["ip"])) or {}).get("how") or [])
     return {"hops": out, "path": path}

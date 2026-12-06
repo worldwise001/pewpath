@@ -134,6 +134,7 @@ class PathTest(unittest.TestCase):
         self.assertEqual((v["at"], v["unplaced"], v["rejected"]["city"]), (None, True, "Jakarta"))
         self.assertEqual(out["path"]["path"], [[-79.38, 43.65]])
         self.assertEqual(out["path"]["tail"], 1)
+        self.assertTrue(out["path"]["hops"][0][0]["how"][0].startswith("GeoIP says Toronto"))
 
     def test_an_earlier_rejection_is_judged_again_from_the_record(self):
         saved = self.hops({"rtt": 250.0, "geo": None, "geo_rejected": dict(self.JKT), "geo_src": "rtt"})

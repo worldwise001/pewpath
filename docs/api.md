@@ -60,7 +60,7 @@ Two checks apply throughout. A round trip too short for the distance removes a p
 | `rejected` | The `geo` record that was thrown out, when one was. |
 | `rule` | The name rule that matched when `via` is `"name"` (`"IATA code"`, `"CLLI code"`, `"hint: ..."`). |
 
-`place_path` returns `{"hops": [...], "path": ...}`. Each hop is a copy of yours with `place` (its fact) plus `geo`, `geo_src` and `geo_conf` as the hop functions set them. `path` is what `placed_path` returns, or `None`. Each hop is placed exactly as `place` would place a host with the same evidence. Then the checks that need the rest of the path run: reply times between hops, and a same-network neighbour raising a low confidence. A hop that an earlier run rejected is judged again from its original record.
+`place_path` returns `{"hops": [...], "path": ...}`. Each hop is a copy of yours with `place` (its fact) plus `geo`, `geo_src` and `geo_conf` as the hop functions set them. `path` is what `placed_path` returns, or `None`; each hop summary in it also carries the fact's `how`. Each hop is placed exactly as `place` would place a host with the same evidence. Then the checks that need the rest of the path run: reply times between hops, and a same-network neighbour raising a low confidence. A hop that an earlier run rejected is judged again from its original record.
 
 One difference from `placed_path`: a router of an anycast network that only GeoIP places is not a point on the path, because `place` gives such an address no place of its own. A name or an exchange still places it.
 
