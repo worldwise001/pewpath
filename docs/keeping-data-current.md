@@ -125,8 +125,12 @@ def fetch_facilities(asns=(16509, 13335)):
     base = "https://www.peeringdb.com/api/"
     netfac = get_json(base + "netfac?fields=local_asn,fac_id&local_asn__in=" + ",".join(map(str, asns)))["data"]
     time.sleep(2)  # space requests out
-    ids = ",".join(str(i) for i in sorted({r["fac_id"] for r in netfac}))
-    fac = get_json(base + f"fac?fields=id,name,city,country,latitude,longitude&id__in={ids}")["data"]
+    ids = sorted({r["fac_id"] for r in netfac})
+    fac = []
+    for i in range(0, len(ids), 100):   # a longer id list makes the URL too long (HTTP 414)
+        part = ",".join(map(str, ids[i:i + 100]))
+        fac += get_json(base + f"fac?fields=id,name,city,country,latitude,longitude&id__in={part}")["data"]
+        time.sleep(2)
     return {"netfac": netfac, "fac": fac}
 
 

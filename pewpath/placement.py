@@ -13,7 +13,7 @@ value keys:
   anycast    the address has no single place; you reach the PoP nearest you
   edge       a CDN/edge box near you; the country-level record is not where it is
   unplaced   nothing better than "somewhere in this country": do not draw it on a centroid
-  ping_bad   a ping time from home rules out the GeoIP position (also sets `unplaced`)
+  ping_bad   a ping time from home rules out a plain GeoIP position (sets `unplaced`, or `via` "traceroute" when `route` is given)
   coarse     a guess: unplaced, or placed only by registry address
 """
 import math

@@ -37,7 +37,7 @@ Pass what you already know about the host:
 | `asn` | Its origin ASN. |
 | `pops`, `pop_asn` | The CDN PoPs that serve you: `pops` is `{provider: {lat, lon, ...}}` and `pop_asn` is `{asn: provider}`. |
 | `route` | The last placed hop of a traceroute to it, as `[lon, lat]`. |
-| `rtt` | A ping time in milliseconds. It also checks a network listed as an edge network by ASN: a round trip over 40 ms is too slow for a nearby PoP, so the host is not called an edge. |
+| `rtt` | A ping time in milliseconds. With `home`, it can rule out the GeoIP position. It also checks a network listed as an edge network by ASN: a round trip over 40 ms is too slow for a nearby PoP, so the host is not called an edge. |
 | `home` | Your own location as `[lon, lat]`. Pass it only when it is real. |
 
 It returns one fact, `{value, confidence, how}`. `confidence` is `"high"` when a cloud range, hint or hostname placed it, `"low"` when it is unplaced, anycast, edge, registry-placed or placed by traceroute, and `"medium"` otherwise. `how` is a list of strings. `value` is a dict with these keys:
@@ -49,7 +49,7 @@ It returns one fact, `{value, confidence, how}`. `confidence` is `"high"` when a
 | `pop` | The PoP dict when `via` is `"pop"`. |
 | `anycast`, `edge` | The address has no single place (anycast), or is a CDN box near you (edge). |
 | `unplaced` | Nothing better than "somewhere in this country": don't draw it on a centroid. |
-| `ping_bad` | A ping time from `home` rules out the GeoIP position (also sets `unplaced`). |
+| `ping_bad` | A ping time from `home` rules out a plain GeoIP position. The host is then `unplaced`, or placed by `route` when you pass one. |
 | `coarse` | A guess: unplaced, or placed only by registry address. |
 
 When the GeoIP record is country-level or missing (no `lat`, or a `radius` of 500 km or more), and nothing better placed it (anycast, a CDN, a located `loc_src` or a matching PoP), `place_host` falls back to `route`. For a network marked `own_datacenter` in the [hints](hints.md#asn), the host answers from inside its own datacenters, so the placed hop is only the nearest one before it. It is still used, at low confidence, and `how` says so.
