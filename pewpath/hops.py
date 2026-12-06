@@ -80,7 +80,7 @@ def _drop_kansas(hop, hints):
         return
     place, how = geohint.from_hostname(hop["name"], hints=hints) if hop.get("name") else (None, None)
     if place and not geohint.contradicts(g, place, NAME_OVERRIDE_KM):   # the router's own name agreeing keeps it,
-        hop["geo"] = dict(g, loc_src="hostname", loc_how=how)           # and it is now a name's place, not a shrug
+        hop["geo_src"] = how                                            # and it is now a name's place, not a shrug
     else:
         hop["geo_rejected"], hop["geo"], hop["geo_src"] = g, None, "kansas"
 

@@ -47,6 +47,11 @@ def ping_rules_out(home, ll, rtt, radius=0, slack=100):
     return rtt is not None and distance_km(home, ll) > rtt / 2 * KM_PER_MS_ONE_WAY + slack + (radius or 0)
 
 
+def anycast_asn(asn, hints):
+    """True for a network whose addresses are anycast as a rule."""
+    return asn in ANYCAST_ASNS or asn in hints.anycast_asns
+
+
 def place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, home=None, hints=None):
     """Placement fact for one remote host.
 
@@ -57,7 +62,7 @@ def place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, 
     h = hints or _hints.default()
     g, pops, pop_asn = geo or {}, pops or {}, pop_asn or {}
     how = []
-    anycast = bool(g.get("anycast")) or asn in ANYCAST_ASNS or asn in h.anycast_asns
+    anycast = bool(g.get("anycast")) or (anycast_asn(asn, h) and g.get("loc_src") not in ("hint", "cloud"))   # a hint or a cloud range stands
     placed_by = bool(g.get("loc_src")) and g["loc_src"] not in WEAK_SRC   # cloud, hint, hostname, asn, registry
     big = asn in h.own_datacenter_asns or asn in h.provider_asns
     kansas = bool(big and not placed_by and geohint.is_kansas_guess(g))   # a big provider's block GeoIP shrugged onto Kansas City
