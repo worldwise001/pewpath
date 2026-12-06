@@ -68,8 +68,9 @@ def drop_impossible_geo(hops, slack_km=100):
     to be (GeoIP puts a block registered in Jakarta in Jakarta, however close the router really is). The hop
     in the most such pairs is the wrong one (on a tie, the slower reply): its `geo` moves to `geo_rejected`, `geo_src` becomes "rtt".
 
-    Changes the hop dicts in place and returns them. Hops without a placement or an rtt are left alone."""
-    live = [h for h in hops if (h.get("geo") or {}).get("lat") is not None and h.get("rtt")]
+    Changes the hop dicts in place and returns them. Hops without a placement or an rtt, and country-level or anycast placements, are left alone."""
+    live = [h for h in hops if (h.get("geo") or {}).get("lat") is not None and h.get("rtt")
+            and (h["geo"].get("radius") or 0) < 500 and not h["geo"].get("anycast")]   # a country centroid claims nothing
     while True:
         bad = {id(h): 0 for h in live}
         for i, a in enumerate(live):

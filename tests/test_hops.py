@@ -97,6 +97,12 @@ class ImpossibleGeoTest(unittest.TestCase):
         pewpath.drop_impossible_geo(hops)
         self.assertEqual([h.get("geo_src") for h in hops], ["rtt", None])
 
+    def test_country_centroids_and_anycast_claim_nothing(self):
+        centroid = {"lat": 37.75, "lon": -97.8, "radius": 1000, "cc": "US"}
+        hops = [hop(1, rtt=1.0, geo=dict(self.TOR)), hop(2, rtt=1.0, geo=centroid), hop(3, rtt=1.0, geo=dict(self.JKT, anycast=True))]
+        pewpath.drop_impossible_geo(hops)
+        self.assertEqual([h.get("geo_src") for h in hops], [None] * 3)
+
     def test_a_plausible_path_is_untouched(self):
         hops = [hop(1, rtt=1.0, geo=dict(self.TOR)), hop(2, rtt=15.0, geo=dict(self.CHI)), hop(3, rtt=180.0, geo=dict(self.JKT))]
         self.assertEqual(pewpath.drop_impossible_geo([dict(h) for h in hops]), hops)
