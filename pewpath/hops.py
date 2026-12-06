@@ -108,7 +108,7 @@ def _plain_geoip(hop):
     return hop.get("geo_src") in (None, "geoip") and hop["geo"].get("loc_src") not in TRUSTED_SRC
 
 
-def drop_impossible_geo(hops, slack_km=100):
+def drop_impossible_geo(hops, slack_km=100, origin=None):
     """Unplace hops whose location the round-trip times rule out, with no knowledge of where the trace started.
 
     Both replies went out from, and back to, the same source, so two hops can be at most
@@ -117,9 +117,21 @@ def drop_impossible_geo(hops, slack_km=100):
     in the most such pairs is the wrong one (on a tie: a plain GeoIP fix before one chosen from a name, an
     exchange or a hint, then the slower reply). Its `geo` moves to `geo_rejected` and `geo_src` becomes "rtt".
 
+    origin: (lat, lon) of the machine that ran the trace, when the caller really knows it. Then each hop is also
+    checked alone: a reply after `rtt` ms came from at most rtt / 2 * 200 km away (a 5 ms reply is not from
+    London). Only that physical bound is used, never a stretch factor: real paths reach about 70% of it.
+    Round-trip times only reject or demote placements; they never create one.
+
     Changes the hop dicts in place and returns them. Hops without a placement or an rtt, and country-level or anycast placements, are left alone."""
     live = [h for h in hops if (h.get("geo") or {}).get("lat") is not None and h.get("rtt")
             and (h["geo"].get("radius") or 0) < 500 and not h["geo"].get("anycast")]   # a country centroid claims nothing
+    if origin:
+        for h in list(live):
+            g = h["geo"]
+            if geohint.distance_km(origin[0], origin[1], g["lat"], g["lon"]) > h["rtt"] * FIBER_KM_PER_MS / 2 + slack_km + (g.get("radius") or 0):
+                h["geo_rejected"], h["geo"], h["geo_src"] = g, None, "rtt"
+                h.pop("geo_conf", None)
+                live.remove(h)
     while True:
         bad = {id(h): 0 for h in live}
         for i, a in enumerate(live):
@@ -176,18 +188,18 @@ def corroborate_geo(hops, km=AGREE_KM):
     return hops
 
 
-def placed_path(hops, hints=None):
+def placed_path(hops, hints=None, origin=None):
     """{path: [[lon, lat], ...], hops: [[hop, ...], ...], tail: n} for the hops we could place, or None.
 
     Country-level fixes are centroids, not router locations, so they are skipped. Hops in one place share a
     point. `tail` counts the hops after the last placed one: few means the target is close to that point.
     Like refine_hop_geo it annotates the hop dicts it is given (geo, geo_src) and changes nothing else; hops the
-    round-trip times rule out are dropped first (see drop_impossible_geo).
+    round-trip times rule out are dropped first (see drop_impossible_geo; `origin` is passed on to it).
     """
     pts, info, last_placed = [], [], -1
     for h in hops:
         refine_hop_geo(h, hints)  # traces saved before hints existed get them too
-    drop_impossible_geo(hops)
+    drop_impossible_geo(hops, origin=origin)
     corroborate_geo(hops)
     for n, h in enumerate(hops):
         g = h.get("geo") or {}

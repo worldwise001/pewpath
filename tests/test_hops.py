@@ -137,6 +137,31 @@ class ImpossibleGeoTest(unittest.TestCase):
         self.assertEqual([h["ttl"] for h in r["hops"][0]], [1, 2])
 
 
+class OriginBoundTest(unittest.TestCase):
+    SF = (37.77, -122.42)
+    LON = {"lat": 51.5, "lon": -0.13, "radius": 20, "city": "London", "cc": "GB"}
+    SEA = {"lat": 47.6, "lon": -122.3, "radius": 20, "city": "Seattle", "cc": "US"}
+
+    def test_a_reply_cannot_come_from_further_than_light_allows_from_the_origin(self):
+        hops = [hop(1, rtt=5.0, geo=dict(self.LON)), hop(2, rtt=100.0, geo=dict(self.SEA))]
+        pewpath.drop_impossible_geo(hops)                      # a slow neighbour makes the pair possible
+        self.assertEqual([h.get("geo_src") for h in hops], [None, None])
+        pewpath.drop_impossible_geo(hops, origin=self.SF)
+        self.assertEqual([h.get("geo_src") for h in hops], ["rtt", None])
+        self.assertEqual(hops[0]["geo_rejected"]["city"], "London")
+
+    def test_a_plausible_but_stretched_path_is_kept(self):
+        # Seattle at 18 ms is 1100 km away of 1800 allowed; only the physical bound rejects, never a stretch factor
+        hops = [hop(1, rtt=11.0, geo=dict(self.SEA))]
+        pewpath.drop_impossible_geo(hops, origin=self.SF)
+        self.assertIsNone(hops[0].get("geo_src"))
+
+    def test_placed_path_passes_origin_on(self):
+        hops = [hop(1, rtt=5.0, geo=dict(self.LON)), hop(2, rtt=100.0, geo=dict(self.SEA))]
+        r = pewpath.placed_path(hops, origin=self.SF)
+        self.assertEqual([x[0]["city"] for x in r["hops"]], ["Seattle"])
+
+
 class GeoConfidenceTest(unittest.TestCase):
     NYC = {"lat": 40.7, "lon": -74.0, "radius": 5, "cc": "US", "city": "New York"}
 
