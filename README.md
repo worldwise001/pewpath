@@ -3,7 +3,6 @@
 [![CI](https://github.com/worldwise001/pewpath/actions/workflows/ci.yml/badge.svg)](https://github.com/worldwise001/pewpath/actions/workflows/ci.yml)
 [![Semgrep](https://github.com/worldwise001/pewpath/actions/workflows/semgrep.yml/badge.svg)](https://github.com/worldwise001/pewpath/actions/workflows/semgrep.yml)
 [![PyPI](https://img.shields.io/pypi/v/pewpath)](https://pypi.org/project/pewpath/)
-[![Python](https://img.shields.io/pypi/pyversions/pewpath)](https://pypi.org/project/pewpath/)
 [![License: MIT](https://img.shields.io/github/license/worldwise001/pewpath)](https://github.com/worldwise001/pewpath/blob/main/LICENSE)
 
 Infer where a traceroute path goes, from the router hostnames along it. Pure Python, standard library only, and it never touches the network.
