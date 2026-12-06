@@ -1,5 +1,6 @@
 # AGENTS.md
 
+- Stateless: no mutable module globals, no hooks set at runtime. Rules and hints come in through an explicit `hints=` argument (default: the packaged, read-only `hints.default()`); `Hints` is frozen once built. Tests must not depend on order and must never rely on a prior `load()`; `tests/test_hints.py::StatelessTest` enforces this.
 - stdlib only: no runtime dependencies. Pure functions, no I/O (hints loading reads only paths the caller gives, plus the shipped `hints.json`).
 - Public repo: no private data. Use documentation ranges (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) and `example.net` names; no real IPs, hostnames, MACs, locations or home-directory paths.
 - Add a place: append a tuple to `PLACES` in `pewpath/geohint.py` (name, country, lat, lon, IATA codes, CLLI prefixes, extra tokens) and a test.

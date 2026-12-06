@@ -18,6 +18,8 @@ Schema (all sections optional):
 import json
 import os
 import re
+from functools import lru_cache
+from types import MappingProxyType
 
 from . import geohint
 
@@ -35,6 +37,26 @@ def _place(spec):
 
 
 class Hints:
+    """Hostname rules, ASN facts and prefix hints. Build with load(), then use: after freeze() (which load() calls)
+    the object is read-only, so one instance can be shared freely and two never affect each other."""
+
+    _frozen = False
+
+    def __setattr__(self, name, value):
+        if self._frozen:
+            raise AttributeError("Hints is frozen")
+        object.__setattr__(self, name, value)
+
+    def freeze(self):
+        """Make the contents read-only (tuples, frozensets, read-only mappings). Returns self."""
+        if not self._frozen:
+            self.edge_asns, self.anycast_asns = frozenset(self.edge_asns), frozenset(self.anycast_asns)
+            self.asn_places = MappingProxyType(dict(self.asn_places))
+            self.prefixes, self.rules = tuple(self.prefixes), tuple(self.rules)
+            self.files, self.errors = tuple(self.files), tuple(self.errors)
+            object.__setattr__(self, "_frozen", True)
+        return self
+
     def __init__(self):
         self.edge_asns, self.anycast_asns, self.asn_places = set(), set(), {}
         self.prefixes = []        # [(cidr, place, label)]: the caller builds its own lookup from these
@@ -42,6 +64,9 @@ class Hints:
         self.files, self.errors = [], []
 
     def load(self, paths):
+        """Merge JSON files into this (not yet frozen) object, later files winning. Returns self."""
+        if self._frozen:
+            raise RuntimeError("Hints is frozen")
         for path in paths:
             if not path or not os.path.exists(path):
                 continue
@@ -54,6 +79,8 @@ class Hints:
         return self
 
     def merge(self, d):
+        if self._frozen:
+            raise RuntimeError("Hints is frozen")
         for asn, spec in (d.get("asn") or {}).items():
             try:
                 n = int(str(asn).upper().removeprefix("AS"))
@@ -98,8 +125,12 @@ class Hints:
         return None, None
 
 
-
 def load(extra=()):
-    h = Hints().load([*DEFAULT_FILES, *extra])
-    geohint.RULES = h  # from_hostname consults these first
-    return h
+    """A NEW read-only Hints: the packaged hints.json plus the extra files. Changes no global state."""
+    return Hints().load([*DEFAULT_FILES, *extra]).freeze()
+
+
+@lru_cache(maxsize=1)
+def default():
+    """The shared Hints built once from the packaged hints.json; used when a function gets no `hints`."""
+    return load()

@@ -32,8 +32,6 @@ class HostnameTest(unittest.TestCase):
 
     def test_hurricane_electric_site_codes(self):
         # HE names its sites with its own codes (ash = Ashburn, fmt = Fremont) next to airport codes
-        from pewpath import hints
-        hints.load()
         self.assertEqual(self.city("100ge0-36.core1.ash1.he.net"), "Ashburn")
         self.assertEqual(self.city("core2.fmt2.he.net"), "Fremont")
         self.assertEqual(self.city("core1.fra1.he.net"), "Frankfurt")

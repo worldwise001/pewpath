@@ -8,9 +8,10 @@ IP is in, so short codes inside ordinary words don't send packets to the wrong p
 """
 import math
 import re
+from types import MappingProxyType
 
 # name, country, lat, lon, IATA codes, CLLI-style prefixes, extra tokens
-PLACES = [
+PLACES = (
     ("Seattle", "US", 47.61, -122.33, ["sea"], ["sttlwa"], []),
     ("Portland", "US", 45.52, -122.68, ["pdx"], ["ptldor"], []),
     ("San Jose", "US", 37.34, -121.89, ["sjc"], ["snjsca"], ["sanjose"]),
@@ -132,36 +133,43 @@ PLACES = [
     ("Lagos", "NG", 6.52, 3.38, ["los"], [], ["lagos"]),
     ("Nairobi", "KE", -1.29, 36.82, ["nbo"], [], ["nairobi"]),
     ("Cairo", "EG", 30.04, 31.24, ["cai"], [], ["cairo"]),
-]
+)
 
-IATA, CLLI, WORDS, BY_CITY = {}, {}, {}, {}
+_iata_d, _clli_d, _words_d, _city_d = {}, {}, {}, {}
 for _name, _cc, _lat, _lon, _iata, _clli, _words in PLACES:
     _p = {"city": _name, "cc": _cc, "lat": _lat, "lon": _lon}
-    BY_CITY[_name.lower().replace(" ", "").replace(".", "")] = _p
+    _city_d[_name.lower().replace(" ", "").replace(".", "")] = _p
     for _c in _iata:
-        IATA.setdefault(_c, _p)
+        _iata_d.setdefault(_c, _p)
     for _c in _clli:
-        CLLI[_c] = _p
+        _clli_d[_c] = _p
     for _w in _words:
-        WORDS[_w] = _p
+        _words_d[_w] = _p
+
+# read-only views: the gazetteer is constant data, built once at import
+IATA, CLLI, WORDS, BY_CITY = (MappingProxyType(d) for d in (_iata_d, _clli_d, _words_d, _city_d))
 
 TOKEN = re.compile(r"[a-z]+")
-RULES = None  # hints.Hints, set by hints.load()
 
 
-def from_hostname(name, expect_cc=None):
+def from_hostname(name, expect_cc=None, hints=None):
     """Best (place, how) for a router/server hostname, or (None, None).
 
     expect_cc: country we already believe the IP is in (GeoIP/ASN). Short codes are only
     trusted when they agree with it; whole city names and CLLI codes are trusted unless
     they contradict it.
+
+    hints: a hints.Hints whose hostname rules are tried first; default is the packaged hints.json.
+    Returns a fresh dict; nothing global is read or changed besides the constant gazetteer.
     """
     if not name:
         return None, None
-    if RULES is not None:  # site-specific naming schemes from hints.json win
-        place, how = RULES.place_for_name(name)
-        if place:
-            return place, how
+    if hints is None:
+        from . import hints as _hints  # late: hints imports this module
+        hints = _hints.default()
+    place, how = hints.place_for_name(name)  # naming schemes from hints.json win
+    if place:
+        return place, how
     labels = name.lower().rstrip(".").split(".")
     if len(labels) > 2:
         labels = labels[:-2]  # drop the registrable domain: "ntt.net" says nothing about where
@@ -191,13 +199,13 @@ def from_hostname(name, expect_cc=None):
             continue  # a bare short code with nothing to confirm it
         if best is None or score > best[0]:
             best = (score, place, how)
-    return (best[1], best[2]) if best else (None, None)
+    return (dict(best[1]), best[2]) if best else (None, None)
 
 
 def city_lookup(city, cc=None):
     p = BY_CITY.get((city or "").lower().replace(" ", "").replace(".", ""))
     if p and (not cc or p["cc"] == cc):
-        return p
+        return dict(p)
     return None
 
 

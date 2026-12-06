@@ -13,10 +13,12 @@ from . import geohint
 TRUSTED_SRC = ("hint", "cloud")
 
 
-def refine_hop_geo(hop):
+def refine_hop_geo(hop, hints=None):
     """GeoIP often only knows a router's country (or its owner's HQ). Router names usually say
     where they are (yto20, sttlwa01, frankfurt): use that when GeoIP has no city, or when a name that
-    stands on its own (numbered site code, CLLI, city word) puts the router somewhere GeoIP does not."""
+    stands on its own (numbered site code, CLLI, city word) puts the router somewhere GeoIP does not.
+
+    Updates and returns `hop`, and changes nothing else. hints: a hints.Hints; default is the packaged one."""
     g = hop.get("geo") or {}
     ix = hop.get("ix")
     if ix and not hop.get("geo_src") and (geohint.is_coarse(g) or g.get("anycast")):
@@ -33,7 +35,7 @@ def refine_hop_geo(hop):
     if not (geohint.is_coarse(g) or g.get("anycast")):
         # a precise-looking fix is often the owner's registered address (a backbone router "in Florida"
         # named tor2): believe a strong name over it, unless the fix comes from a trusted source
-        place, how = geohint.from_hostname(hop["name"])
+        place, how = geohint.from_hostname(hop["name"], hints=hints)
         if place and g.get("loc_src") not in TRUSTED_SRC and geohint.contradicts(g, place):
             hop["geo"] = dict(g, lat=place["lat"], lon=place["lon"], radius=50, city=place["city"], cc=place["cc"])
             hop["geo_src"] = how
@@ -42,9 +44,9 @@ def refine_hop_geo(hop):
         return hop
     # a coarse fix's country is often the registrant's, not the router's: only trust it to
     # confirm weak (short-code) matches, strong ones (CLLI, numbered IATA, city names) stand alone
-    place, how = geohint.from_hostname(hop["name"])
+    place, how = geohint.from_hostname(hop["name"], hints=hints)
     if place is None and g.get("cc"):
-        place, how = geohint.from_hostname(hop["name"], g["cc"])
+        place, how = geohint.from_hostname(hop["name"], g["cc"], hints)
     if place:
         hop["geo"] = dict(g, lat=place["lat"], lon=place["lon"], radius=50, city=place["city"], cc=place["cc"])
         hop["geo"].pop("anycast", None)
@@ -76,15 +78,16 @@ def annotate_shared_ixs(hops, ix_names):
     return hops
 
 
-def placed_path(hops):
+def placed_path(hops, hints=None):
     """{path: [[lon, lat], ...], hops: [[hop, ...], ...], tail: n} for the hops we could place, or None.
 
     Country-level fixes are centroids, not router locations, so they are skipped. Hops in one place share a
     point. `tail` counts the hops after the last placed one: few means the target is close to that point.
+    Like refine_hop_geo it annotates the hop dicts it is given (geo, geo_src) and changes nothing else.
     """
     pts, info, last_placed = [], [], -1
     for n, h in enumerate(hops):
-        refine_hop_geo(h)  # traces saved before hints existed get them too
+        refine_hop_geo(h, hints)  # traces saved before hints existed get them too
         g = h.get("geo") or {}
         if g.get("lat") is None or (g.get("radius") or 0) >= 500 or g.get("anycast"):
             continue

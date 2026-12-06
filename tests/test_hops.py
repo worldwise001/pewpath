@@ -37,8 +37,6 @@ class HopPlacementTest(unittest.TestCase):
         self.assertEqual(h["geo_src"], "geoip")
 
     def test_a_strong_name_beats_a_precise_but_wrong_geoip_fix(self):
-        from pewpath import hints
-        hints.load()
         name = "hundredgige0-0-0-7.core3.tor2.he.net"
         lauderdale = {"lat": 26.139, "lon": -80.121, "radius": 5, "cc": "US", "city": "Fort Lauderdale"}
         h = pewpath.refine_hop_geo(hop(9, name=name, geo=dict(lauderdale)))
@@ -51,11 +49,26 @@ class HopPlacementTest(unittest.TestCase):
         self.assertEqual(weak["geo"]["city"], "Fort Lauderdale")
 
     def test_he_site_codes(self):
-        from pewpath import hints
-        hints.load()
         h = pewpath.refine_hop_geo(hop(3, name="100ge0-36.core1.ash1.he.net", geo={"cc": "US", "radius": 1000,
                                                                                     "lat": 37.75, "lon": -97.8}))
         self.assertEqual(h["geo"]["city"], "Ashburn")
+
+    def test_explicit_hints_are_used_and_do_not_leak(self):
+        import json
+        import os
+        import tempfile
+
+        from pewpath import hints
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "x.json")
+            with open(p, "w") as fh:
+                json.dump({"hostname": [{"pattern": "^zz-(\\d+)\\.", "map": {"7": "Toronto"}}]}, fh)
+            mine = hints.load([p])
+        coarse = {"cc": "DE", "radius": 1000, "lat": 51.0, "lon": 9.0}
+        self.assertEqual(pewpath.refine_hop_geo(hop(1, name="zz-7.example.net", geo=dict(coarse)), mine)["geo"]["city"], "Toronto")
+        self.assertEqual(pewpath.refine_hop_geo(hop(1, name="zz-7.example.net", geo=dict(coarse)))["geo_src"], "geoip")
+        r = pewpath.placed_path([hop(1, name="zz-7.example.net", geo=dict(coarse))], mine)
+        self.assertEqual(r["hops"][0][0]["city"], "Toronto")
 
     def test_path_counts_the_hops_after_the_last_placed_one(self):
         far = {"lat": 37.75, "lon": -97.8, "radius": 1000, "cc": "US"}      # a centroid: skipped
