@@ -45,6 +45,14 @@ print(pewpath.placed_path(hops)["path"])   # [[8.68, 50.11]], one [lon, lat] per
 
 Hops with nothing to go on are left out.
 
+Build a reference dataset from rows you fetched (no I/O inside pewpath):
+
+```python
+fac = pewpath.datasets.from_peeringdb(fac_rows, netfac_rows)   # PeeringDB `fac` and `netfac` rows
+fac.by_asn(16509)                                              # where AWS is present
+fac.near(50.11, 8.68, km=100)                                  # near Frankfurt, nearest first
+```
+
 ## Docs
 
 - [Usage guide](https://github.com/worldwise001/pewpath/blob/main/docs/usage.md): hop format, results, guessing the exchange between two networks.

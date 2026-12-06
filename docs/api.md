@@ -21,6 +21,7 @@
 - `pewpath.geohint.is_coarse(geo)`: true when a GeoIP fix only knows the country, or nothing.
 - `pewpath.geohint.contradicts(geo, place)`: true when a GeoIP fix and a place are more than `km` (default 500) apart; `refine_hop_geo` uses 150.
 - `pewpath.hints.default()`: the shared `Hints` built from the packaged file.
+- `pewpath.datasets.from_peeringdb(fac_rows, netfac_rows, ix_rows=None, ixfac_rows=None)`: build an immutable `Facilities` from PeeringDB `fac` and `netfac` rows (plus `ix` and `ixfac` for exchange names). You fetch the rows; the builder does no I/O. `Facilities` has `by_asn(asn)`, `near(lat, lon, km, asn=None)` (nearest first), `asns()`, `schema` and `source`; each `Facility` has `id`, `name`, `city`, `cc`, `lat`, `lon`, `nets`, `asns`, `ixs` and `url`. A facility is where a network is present, not where one IP is. Keep the raw rows and rebuild after upgrading pewpath.
 
 ## State and side effects
 
