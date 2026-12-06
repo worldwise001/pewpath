@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 
+import pewpath
 from pewpath import geohint, hints
 
 
@@ -32,12 +33,16 @@ class HintsTest(unittest.TestCase):
 
     def test_shipped_rules(self):
         for name, city in (("derp15c.tailscale.com", "Johannesburg"), ("uschi6-vip-xdc-fx-104.aaplimg.com", "Chicago"),
+                           ("usnyc3-ntp-004.aaplimg.com", "New York"), ("nlams1-edge-bx-002.aaplimg.com", "Amsterdam"),
                            ("ec2-3-14-210-135.us-east-2.compute.amazonaws.com", "Columbus"),
                            ("lcyyzn-in-f139.1e100.net", "Toronto"), ("ncyulj-in-f109.1e100.net", "Montreal"),
                            ("lga34s32-in-f14.1e100.net", "New York"), ("lb.fra.tailscale.com", "Frankfurt"),
                            ("toro-b5-link.ip.twelve99.net", "Toronto"), ("ewr-bb2-link.ip.twelve99.net", "Newark"),
                            ("ldn-bb2-link.ip.twelve99.net", "London")):
             self.assertEqual(geohint.from_hostname(name)[0]["city"], city)
+        self.assertIsNone(geohint.from_hostname("17-253-144-10-ntp.aaplimg.com")[0])   # an address, not a site
+        edge = pewpath.place({"asn": 714, "name": "usnyc3-ntp-004.aaplimg.com"})   # an edge network, placed by its name
+        self.assertEqual((edge["value"]["via"], edge["value"]["city"], edge["value"]["edge"]), ("name", "New York", False))
 
 
 class StatelessTest(unittest.TestCase):

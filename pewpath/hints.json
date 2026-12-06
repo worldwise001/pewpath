@@ -34,7 +34,11 @@
     "394018": {"city": "Seattle", "cc": "US", "name": "ARIN (SEA site)"}
   },
   "hostname": [
-    {"note": "GitHub load balancers: lb-<address with dashes>-<airport>.github.com (lb-140-82-113-4-iad)", "pattern": "^lb-\\d+-\\d+-\\d+-\\d+-([a-z]{3})\\.github\\.com$", "iata": 1},
+    {
+      "note": "GitHub load balancers: lb-<address with dashes>-<airport>.github.com (lb-140-82-113-4-iad)",
+      "pattern": "^lb-\\d+-\\d+-\\d+-\\d+-([a-z]{3})\\.github\\.com$",
+      "iata": 1
+    },
     {
       "note": "Akamai fabric routers: <device>.<rack>.<site>.fab.netarch.akamai.com. The site (tyo02) is the airport code; tor02 is a top-of-rack switch, not Toronto",
       "pattern": "\\.([a-z]{3})\\d+\\.fab\\.netarch\\.akamai\\.com$",
@@ -75,6 +79,11 @@
     {
       "note": "Apple edge: <country><airport><n>-vip-... (e.g. uschi6-vip-...)",
       "pattern": "^[a-z]{2}([a-z]{3})\\d+-vip-",
+      "iata": 1
+    },
+    {
+      "note": "Apple edge services on aaplimg.com: <country><airport><n>-<service>-... (usnyc3-ntp-004, nlams1-edge-bx-002)",
+      "pattern": "^[a-z]{2}([a-z]{3})\\d+-[a-z0-9-]+\\.aaplimg\\.com$",
       "iata": 1
     },
     {
