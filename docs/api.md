@@ -8,7 +8,7 @@ Every public function and object, grouped by task. For worked examples, start wi
 | --- | --- |
 | `from_hostname(name, expect_cc=None, hints=None)` | Place and matching rule for one hostname, or `(None, None)`. |
 | `city_lookup(city, cc=None)` | Look up a city in the built-in gazetteer. |
-| `places()` | The gazetteer as a list of `{city, cc, lat, lon}` dicts, most important first. A map can label a prefix of it. |
+| `places()` | The gazetteer as a list of `{city, cc, lat, lon}` dicts, most important cities first, so a map can label only the first few. |
 
 ## Hops and paths
 
@@ -27,7 +27,20 @@ These take the hop dicts described in the [usage guide](usage.md#place-a-whole-t
 
 `place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, home=None, hints=None)`
 
-Where one remote host sits on a map and how sure we are. You pass what you already know: its GeoIP or hint record (`geo`), its origin ASN, the CDN PoPs that serve you (`pops`, `pop_asn`), the last placed hop of a traceroute to it (`route`, `[lon, lat]`), a ping time (`rtt`) and your own location (`home`, only when it is real). Nothing is fetched or drawn. It returns one fact, `{value, confidence, how}`, where `value` has:
+Works out where one remote host sits on a map and how sure we are. It uses only what you pass in; nothing is fetched or drawn.
+
+Pass what you already know about the host:
+
+| Argument | What to pass |
+| --- | --- |
+| `geo` | Its GeoIP or hint record, a dict that may carry `lat`, `lon`, `radius` (km), `loc_src`, `anycast`, `cdn` and `edge`. |
+| `asn` | Its origin ASN. |
+| `pops`, `pop_asn` | The CDN PoPs that serve you: `pops` is `{provider: {lat, lon, ...}}` and `pop_asn` is `{asn: provider}`. |
+| `route` | The last placed hop of a traceroute to it, as `[lon, lat]`. |
+| `rtt` | A ping time in milliseconds. |
+| `home` | Your own location as `[lon, lat]`. Pass it only when it is real. |
+
+It returns one fact, `{value, confidence, how}`. `confidence` is `"high"` when a cloud range, hint or hostname placed it, `"low"` when it is unplaced, anycast, edge, registry-placed or placed by traceroute, and `"medium"` otherwise. `how` is a list of strings. `value` is a dict with these keys:
 
 | Key | Meaning |
 | --- | --- |
@@ -39,9 +52,9 @@ Where one remote host sits on a map and how sure we are. You pass what you alrea
 | `ping_bad` | A ping time from `home` rules out the GeoIP position (also sets `unplaced`). |
 | `coarse` | A guess: unplaced, or placed only by registry address. |
 
-A country-level or missing GeoIP record falls back to `route`, unless the network is an `own_datacenter` ASN in the [hints](hints.md): its hosts answer from inside its own datacenters, so a traceroute's last placed hop is a transit router, not the host.
+When the GeoIP record is country-level or missing (no `lat`, or a `radius` of 500 km or more), and nothing better placed it (anycast, a CDN, a located `loc_src` or a matching PoP), `place_host` falls back to `route`. The exception is a network marked `own_datacenter` in the [hints](hints.md#asn). Its hosts answer from inside its own datacenters, so the last placed hop of a traceroute is a transit router on the way to the host, and `route` is left unused.
 
-`ping_rules_out(home, ll, rtt, radius=0, slack=100)` is the check behind `ping_bad`: true when a round trip from `home` is too short to reach `ll` at light-in-fibre speed.
+`ping_rules_out(home, ll, rtt, radius=0, slack=100)` is the check behind `ping_bad`. It is true when a round trip from `home` is too short to reach `ll` at light-in-fibre speed. `home` and `ll` are `[lon, lat]`, `rtt` is in milliseconds, `radius` is the error radius of `ll` in km and `slack` is extra km allowed on top.
 
 ## Addresses
 

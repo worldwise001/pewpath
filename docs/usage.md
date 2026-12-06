@@ -16,16 +16,16 @@ print(place)   # {'city': 'Fremont', 'cc': 'US', 'lat': 37.55, 'lon': -121.99}
 print(how)     # hint: Hurricane Electric site code
 ```
 
-For a hostname rule, `how` is `hint: ` and the rule's `note` up to its first colon, so write a short rule name before any example in a `note`.
+When a hostname rule matches, as it does here, `how` is `hint: ` followed by the rule's `note` up to its first colon.
 
-It recognises:
+`from_hostname` recognises:
 
 - airport codes (`fra1`, `lax1`)
 - CLLI codes, the city codes North American carriers use (`sttlwa01`)
 - city names (`frankfurt`)
 - vendor naming schemes listed in the packaged `hints.json` (Hurricane Electric, AWS, Tailscale, Apple)
 
-To add your own naming schemes, see [Custom hints](hints.md).
+To add your own naming schemes, see [Custom hints](hints.md). In a rule's `note`, write a short rule name before any example, because the part before the colon is what `how` shows.
 
 ## Place a whole trace
 
