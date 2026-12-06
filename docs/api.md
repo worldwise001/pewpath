@@ -34,10 +34,13 @@ Evidence is used in this order, strongest first:
 1. A hint or a published cloud range the record already carries (`geo["loc_src"]`).
 2. The exchange whose peering LAN holds the address.
 3. A site, airport or city code in its name.
-4. Anycast or a CDN edge: no place of its own, or the PoP that serves you when you pass it.
-5. `route`, when the GeoIP answer is vague or ruled out.
-6. GeoIP at city level. Confidence is `"low"` unless the name or several databases confirm it.
-7. Unplaced.
+4. The one site of a single-site network from the hints, when GeoIP has no city.
+5. Anycast or a CDN edge: no place of its own, or the PoP that serves you when you pass it.
+6. `route`, when the GeoIP answer is vague or ruled out.
+7. GeoIP at city level. Confidence is `"low"` unless the name or several databases confirm it.
+8. Unplaced.
+
+`how` is written once, here, as sentences a map can show as they are: the first says what placed the address ("GeoIP says Paris, within 20 km; nothing else confirms it"), the rest say what was ruled out or assumed.
 
 Two checks apply throughout. A round trip too short for the distance removes a place, including one a name chose. A database's shrug is never a place: 0,0 and a country centroid for any network, Kansas City or mid-US for a big provider.
 
@@ -45,7 +48,7 @@ Two checks apply throughout. A round trip too short for the distance removes a p
 
 | Key | Meaning |
 | --- | --- |
-| `via` | What placed it: `"hint"`, `"cloud"`, `"ix"`, `"name"`, `"pop"`, `"anycast"`, `"edge"`, `"traceroute"`, `"geoip"`, another `loc_src` the record carries, or `"unplaced"`. |
+| `via` | What placed it: `"hint"`, `"cloud"`, `"ix"`, `"name"`, `"asn"`, `"pop"`, `"anycast"`, `"edge"`, `"traceroute"`, `"geoip"`, another `loc_src` the record carries, or `"unplaced"`. |
 | `at` | `[lon, lat]` to draw it at, or `None`. |
 | `city`, `cc` | Of that place when known. `cc` alone when only the country is known. |
 | `pop` | The PoP dict when `via` is `"pop"`. |

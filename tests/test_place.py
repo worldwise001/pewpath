@@ -73,6 +73,34 @@ class LadderTest(unittest.TestCase):
         v = value(geo=US, asn=64500)
         self.assertEqual((v["at"], v["cc"], v["approx"]), (None, "US", [-97.82, 37.75]))
 
+    def test_a_single_site_network_is_placed_at_its_site_when_geoip_has_no_city(self):
+        v = value(geo=US, asn=393220)
+        self.assertEqual((v["via"], v["city"], v["at"]), ("asn", "San Jose", [-121.89, 37.34]))
+        self.assertEqual(value(geo=PARIS, asn=393220)["via"], "geoip")            # a city-level answer stands
+        self.assertEqual(value(geo=US, asn=393220, name="ae1.yto20.example.net")["via"], "name")
+        self.assertIsNone(value(geo=US, asn=393220, rtt=2.0, home=TORONTO)["at"])   # a ping still rules it out
+
+
+class WordingTest(unittest.TestCase):
+    """`how` is the sentence a map shows as it is; it must read true for a host and for a router."""
+
+    def how(self, **evidence):
+        return pewpath.place(evidence)["how"]
+
+    def test_the_first_sentence_says_what_placed_it(self):
+        self.assertEqual(self.how(geo=PARIS, asn=64500)[0], "GeoIP says Paris, within 20 km; nothing else confirms it")
+        self.assertEqual(self.how(geo=US, asn=64500), ["only the country is known (US): not drawn"])
+        self.assertEqual(self.how(), ["nothing says where it is: not drawn"])
+        cloud = dict(PARIS, loc_src="cloud", cloud={"provider": "AWS", "region": "eu-west-3"})
+        self.assertEqual(self.how(geo=cloud)[0], "in AWS eu-west-3, from the provider's published ranges")
+        self.assertIn("its name agrees", self.how(geo=PARIS, name="ae1.par1.example.net")[0])
+
+    def test_an_edge_network_is_not_said_to_be_near_you(self):
+        how = self.how(geo=US, asn=20940)
+        self.assertTrue(how[0].startswith("edge network: no place of its own"))
+        self.assertFalse(any("near you" in line for line in how))
+        self.assertTrue(any("no ping to confirm" in line for line in how))   # pewpew-map's "edge?" badge reads this
+
 
 class VetoTest(unittest.TestCase):
     def test_a_round_trip_rules_out_a_place_a_name_chose(self):

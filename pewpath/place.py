@@ -18,15 +18,16 @@ The order of evidence, strongest first:
   1. a hint or a published cloud range that the record already carries (geo["loc_src"])
   2. the exchange whose peering LAN holds the address
   3. a site, airport or city code in its name
-  4. anycast or CDN edge: no place of its own; the PoP that serves the caller when that is known
-  5. the best-placed hop before it, when the GeoIP answer is vague or ruled out
-  6. GeoIP at city level, at low confidence unless a name or several databases confirm it
-  7. unplaced
+  4. the one site of a single-site network (hints), when GeoIP has no city
+  5. anycast or CDN edge: no place of its own; the PoP that serves the caller when that is known
+  6. the best-placed hop before it, when the GeoIP answer is vague or ruled out
+  7. GeoIP at city level, at low confidence unless a name or several databases confirm it
+  8. unplaced
 Two checks apply throughout: a round trip too short for the distance removes a place, and a database's shrug
 (0,0, a country centroid, Kansas City or mid-US for a big provider) is never a place.
 
 value keys:
-  via        "hint" | "cloud" | "ix" | "name" | "pop" | "anycast" | "edge" | "traceroute" | "geoip" | "unplaced",
+  via        "hint" | "cloud" | "ix" | "name" | "asn" | "pop" | "anycast" | "edge" | "traceroute" | "geoip" | "unplaced",
              or another loc_src the record carries (asn, registry)
   at         [lon, lat] to draw it at, or None
   city, cc   of that place when known; cc alone when only the country is known
@@ -41,6 +42,7 @@ value keys:
 """
 import copy
 
+from . import geohint
 from . import hints as _hints
 from . import hops as _hops
 from . import placement
@@ -72,18 +74,29 @@ def _place(e, h):
     src, g, rejected = hop.get("geo_src"), hop.get("geo"), hop.get("geo_rejected")
     home, rtt, route = e.get("home"), e.get("rtt"), e.get("route")
 
+    chosen = None   # (via, [lon, lat], city, cc, confidence, sentence, rule)
     if src not in _NOT_CHOSEN:   # the exchange or the name chose the place
-        at = [g["lon"], g["lat"]]
-        via = "ix" if src == "ix" else "name"
-        said = (f"on the peering LAN of {(e.get('ix') or {}).get('name') or 'an exchange'}" if via == "ix"
-                else f"its name says {g.get('city')} ({src})")
-        if not (home and placement.ping_rules_out(home, at, rtt, g.get("radius"))):
-            return _fact(via, at, "high", [said], city=g.get("city"), cc=g.get("cc"), rule=src if via == "name" else None), hop
+        if src == "ix":
+            chosen = ("ix", [g["lon"], g["lat"]], g.get("city"), g.get("cc"), "high",
+                      f"on the peering LAN of {(e.get('ix') or {}).get('name') or 'an exchange'}", None)
+        else:
+            chosen = ("name", [g["lon"], g["lat"]], g.get("city"), g.get("cc"), "high", f"its name says {g.get('city')} ({src})", src)
+    else:
+        site = h.asn_places.get(e.get("asn"))
+        if site and geohint.is_coarse(g) and (g or {}).get("loc_src") in (None, "country", "edge"):
+            chosen = ("asn", [site["lon"], site["lat"]], site.get("city"), site.get("cc"), "medium",
+                      "this network has one site, listed in the hints", None)
+    if chosen:
+        via, at, city, cc, conf, said, rule = chosen
+        radius = g.get("radius") if g and via != "asn" else 100
+        if not (home and placement.ping_rules_out(home, at, rtt, radius)):
+            return _fact(via, at, conf, [said], city=city, cc=cc, rule=rule), hop
         how = [said, f"round trip of {rtt:g} ms from home rules that out"]
+        gone = g if via != "asn" else dict(g or {}, lat=at[1], lon=at[0], city=city, cc=cc)
         if route:
             return _fact("traceroute", list(route), "low", how + ["placed at the best hop before it on our own traceroute"],
-                         ping_bad=True, approx=at, rejected=g), hop
-        return _fact("unplaced", None, "low", how, ping_bad=True, approx=at, rejected=g), hop
+                         ping_bad=True, approx=at, rejected=gone), hop
+        return _fact("unplaced", None, "low", how, ping_bad=True, approx=at, rejected=gone), hop
 
     # nothing chose a place by itself: the record's own source, anycast and edge, the traceroute, then plain GeoIP
     rec = g or (dict(rejected, lat=None, lon=None) if rejected else {})   # a thrown-out fix keeps its flags, not its point
@@ -91,16 +104,17 @@ def _place(e, h):
     v = f["value"]
     at = None if v["unplaced"] else v["at"]
     via = "unplaced" if v["unplaced"] else v["via"]
-    how = list(f["how"])
-    if v["unplaced"]:
-        how = [x for x in how if not x.startswith("record placed by")]
+    how = [x for x in f["how"] if not x.startswith("record placed by") and not x.startswith("only country-level")]
+    conf = f["confidence"]
+    if via == "geoip":
+        conf = hop.get("geo_conf") or "low"   # plain GeoIP is a weak hint unless a name or several databases confirm it
+    first = _said(via, rec, conf)
+    if first:
+        how.insert(0, first)
     if src in _SHRUG:
         how.append(_SHRUG[src])
     if v["ping_bad"]:
         rejected = g
-    conf = f["confidence"]
-    if via == "geoip":
-        conf = hop.get("geo_conf") or "low"   # plain GeoIP is a weak hint unless a name or several databases confirm it
     here = at is not None and g and at == [g.get("lon"), g.get("lat")]
     pop = v["pop"]
     approx = v["at"] if v["unplaced"] and v["at"] else [rejected["lon"], rejected["lat"]] if rejected and rejected.get("lat") is not None else None
@@ -109,6 +123,30 @@ def _place(e, h):
                  cc=(g or rejected or {}).get("cc") if via != "pop" and via != "traceroute" else None,
                  pop=pop, anycast=v["anycast"], edge=v["edge"], unplaced=v["unplaced"], ping_bad=v["ping_bad"],
                  coarse=v["coarse"], approx=approx, rejected=rejected), hop
+
+
+def _said(via, g, conf):
+    """The sentence for a place the record itself carries, for plain GeoIP, or for no place. One wording, written here."""
+    where = g.get("city") or g.get("cc") or "somewhere"
+    if via == "cloud":
+        c = g.get("cloud") or {}
+        named = " ".join(str(x) for x in (c.get("provider"), c.get("region")) if x)
+        return f"in {named or 'a cloud region'}, from the provider's published ranges"
+    if via == "hint":
+        return "pinned by a hints file"
+    if via == "hostname":
+        return f"its name says {where}" + (f" ({g['loc_how']})" if g.get("loc_how") else "")
+    if via == "registry":
+        return f"the registrant's postal address, {where} (rough)"
+    if via == "asn":
+        return "this network has one site, listed in the hints"
+    if via == "geoip":
+        radius = f", within {g['radius']} km" if g.get("radius") else ""
+        backed = {"high": "its name agrees", "medium": "more than one database agrees"}.get(conf, "nothing else confirms it")
+        return f"GeoIP says {where}{radius}; {backed}"
+    if via == "unplaced":
+        return f"only the country is known ({g['cc']}): not drawn" if g.get("cc") else "nothing says where it is: not drawn"
+    return None
 
 
 def place_path(hops, home=None, hints=None):

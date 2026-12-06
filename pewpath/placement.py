@@ -94,7 +94,7 @@ def place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, 
     at = ([use_pop["lon"], use_pop["lat"]] if use_pop else None if anycast or edge else
           list(route) if routed else [g["lon"], g["lat"]] if g.get("lat") is not None else None)
     how.insert(0, {"pop": "the CDN PoP that serves you", "anycast": "anycast address: no single place",
-                   "traceroute": "last placed hop of our own traceroute", "edge": "CDN/edge network: a PoP near you"}.get(
+                   "traceroute": "last placed hop of our own traceroute", "edge": "edge network: no place of its own, it answers from a site close to whoever asks"}.get(
         via, f"record placed by {via}"))
     if unplaced:
         how.append("only country-level: not drawn unless asked")
