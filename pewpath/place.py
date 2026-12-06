@@ -186,7 +186,15 @@ def place_path(hops, home=None, hints=None):
         c.pop("place", None)
         ev = {k: c.get(k) for k in ("geo", "asn", "name", "ix", "rtt")}
         ev["home"] = home
-        if c.get("geo_src"):   # a name or an exchange chose this place in an earlier run and the first record is gone
+        # a name that places the hop today is judged again (an earlier run may have put it elsewhere), not trusted as saved
+        renamed = False
+        if c.get("geo_src") and c["geo_src"] != "ix" and c.get("name") and c.get("geo") and c["geo"].get("lat") is not None:
+            now = _place({"name": c["name"], "asn": c.get("asn"), "geo": None}, h)[0]["value"]
+            renamed = (now["via"] == "name" and now["at"] is not None
+                       and geohint.distance_km(now["at"][1], now["at"][0], c["geo"]["lat"], c["geo"]["lon"]) > 50)   # it moved
+        if renamed:
+            ev["geo"] = None   # the saved place came from the name, so the name decides again; it is not GeoIP evidence
+        if c.get("geo_src") and not renamed:   # a name or an exchange chose this place in an earlier run and the first record is gone
             fact = _fact("ix" if c["geo_src"] == "ix" else "name", [c["geo"]["lon"], c["geo"]["lat"]], "high",
                          [f"IX: {(c.get('ix') or {}).get('name') or 'peering LAN'}" if c["geo_src"] == "ix"
                            else f"name: {c['geo'].get('city') or '?'} ({c['geo_src']})"], city=c["geo"].get("city"), cc=c["geo"].get("cc"),

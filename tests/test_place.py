@@ -224,3 +224,29 @@ class PathTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StaleAkamaiTest(unittest.TestCase):
+    @staticmethod
+    def hop(ttl, name, rtt, lat, lon, city, src=None):
+        return {"ttl": ttl, "ip": f"23.0.0.{ttl}", "name": name, "rtt": rtt, "asn": 20940, "geo_src": src,
+                "geo": {"lat": lat, "lon": lon, "radius": 20, "city": city, "cc": "X"}}
+
+    def test_a_name_saved_by_an_older_run_is_judged_again(self):
+        # saved as Toronto by the "tor" in a rack name, before the fabric rule read the site (tyo02) instead
+        h = self.hop(20, "lo1.r21b.tor02.tyo02.fab.netarch.akamai.com", 266, 43.65, -79.38, "Toronto", "hostname")
+        got = pewpath.place_path([h])["hops"][0]["place"]["value"]
+        self.assertEqual((got["via"], got["city"]), ("name", "Tokyo"))
+
+    def test_a_stale_geoip_hop_after_a_named_one_is_dropped_when_its_reply_came_too_soon(self):
+        tokyo = self.hop(13, "ae13.r02.tyo03.icn.netarch.akamai.com", 234, 35.68, 139.69, "Tokyo", "IATA code")
+        tempe = self.hop(21, "a23-206-5-233.deploy.static.akamaitechnologies.com", 231, 33.42, -111.91, "Tempe")
+        out = pewpath.place_path([tokyo, tempe])
+        self.assertEqual(out["hops"][1]["place"]["value"]["via"], "unplaced")
+        self.assertIn("path reply times rule it out", out["hops"][1]["place"]["how"])
+        self.assertEqual(out["path"]["path"], [[139.69, 35.68]])
+
+    def test_a_plausible_far_hop_stays(self):
+        tokyo = self.hop(13, "ae13.r02.tyo03.icn.netarch.akamai.com", 234, 35.68, 139.69, "Tokyo", "IATA code")
+        tempe = self.hop(21, "a23-206-5-233.deploy.static.akamaitechnologies.com", 330, 33.42, -111.91, "Tempe")   # 96 ms later
+        self.assertEqual(pewpath.place_path([tokyo, tempe])["hops"][1]["place"]["value"]["city"], "Tempe")

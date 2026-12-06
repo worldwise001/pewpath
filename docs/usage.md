@@ -106,6 +106,7 @@ Give each hop an `rtt` in milliseconds and `place_path` drops placements that th
 
 - A hop whose placement its neighbours' times rule out loses its `geo`. Example: a 22 ms reply placed in Jakarta when its neighbours are in Toronto.
 - pewpath keeps the old value as `geo_rejected` and sets `geo_src` to `"rtt"`.
+- A plain GeoIP fix that follows a well-placed hop too closely in time is dropped the same way. A reply no slower than the hop before it cannot come from 9,500 km further on: a router named in Tokyo followed by a GeoIP "Tempe" 0 ms later has a stale fix. A name, hint, exchange or cloud range is never judged against its neighbour this way.
 - It leaves hops without an `rtt`, and country-level placements, alone.
 
 ### If you know where the trace ran from

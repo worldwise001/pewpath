@@ -174,6 +174,37 @@ def drop_impossible_geo(hops, slack_km=100, origin=None):
         live.remove(worst)
 
 
+BACKTRACK_MIN_KM = 1000   # a plain GeoIP hop this far from the placed hop before it is checked for a reply that came too soon
+BACKTRACK_STRETCH = 0.6   # a real leg adds at least this share of the fibre bound (real paths reach about 70% of it)
+BACKTRACK_JITTER_MS = 25  # reply times wobble; a hop must be this much too fast before it counts
+
+
+def drop_backtracking_geo(hops):
+    """Unplace a plain GeoIP fix that the path leading to it makes impossible.
+
+    A hop further along the path cannot reply sooner than the hop before it plus the time the leg between their two
+    places takes. When a router named in Tokyo is followed by one that GeoIP puts in Tempe, 9,500 km on, but whose
+    reply is no slower, the GeoIP fix is stale (Akamai's deployed hosts are the usual case). Only a plain GeoIP fix
+    goes: a name, hint, exchange or cloud range is not judged against its neighbour, and the neighbour must be placed
+    by a name, hint or exchange, or by a GeoIP fix a name or other databases confirm. The place moves to `geo_rejected` and `geo_src` becomes "rtt".
+    Changes the hop dicts in place and returns them."""
+    last = None
+    for h in hops:
+        g = h.get("geo") or {}
+        if g.get("lat") is None or not h.get("rtt") or (g.get("radius") or 0) >= 500 or g.get("anycast"):
+            continue
+        if last is not None and _plain_geoip(h) and h.get("geo_conf", "low") == "low":
+            lg = last["geo"]
+            km = geohint.distance_km(lg["lat"], lg["lon"], g["lat"], g["lon"])
+            if km >= BACKTRACK_MIN_KM and h["rtt"] + BACKTRACK_JITTER_MS < last["rtt"] + BACKTRACK_STRETCH * km / (FIBER_KM_PER_MS / 2):
+                h["geo_rejected"], h["geo"], h["geo_src"] = g, None, "rtt"
+                h.pop("geo_conf", None)
+                continue
+        if not _plain_geoip(h) or h.get("geo_conf") in ("medium", "high"):   # only a well-placed hop is a reference for the next
+            last = h
+    return hops
+
+
 def annotate_shared_ixs(hops, ix_names):
     """At each AS boundary with no hop on an IXP peering LAN between the two networks, set `ix_guess` to the
     exchanges both are members of. It is only a hint: the two may peer privately or at another exchange.
@@ -224,6 +255,7 @@ def placed_path(hops, hints=None, origin=None):
     for h in hops:
         refine_hop_geo(h, hints)  # traces saved before hints existed get them too
     drop_impossible_geo(hops, origin=origin)
+    drop_backtracking_geo(hops)
     corroborate_geo(hops)
     for n, h in enumerate(hops):
         g = h.get("geo") or {}
