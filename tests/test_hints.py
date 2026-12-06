@@ -12,7 +12,7 @@ class HintsTest(unittest.TestCase):
         self.assertEqual(h.errors, [])
         self.assertTrue(h.rules and h.edge_asns)
         self.assertEqual(h.prefixes, [])   # shipped hints never pin specific addresses
-        self.assertTrue({16509, 15169, 8075, 32934, 36459, 13335, 20940, 16276} <= h.own_datacenter_asns)
+        self.assertTrue({16509, 15169, 8075, 32934, 36459, 13335, 20940, 16276, 2906, 714, 6939} <= h.own_datacenter_asns)
 
     def test_rules_asns_and_prefixes(self):
         with tempfile.TemporaryDirectory() as d:

@@ -10,7 +10,7 @@ FAC = [
     {"id": 3, "name": "Ashburn DC", "city": "Ashburn", "country": "US", "latitude": 39.04, "longitude": -77.49},
     {"id": 4, "name": "Other DC", "city": "Tokyo", "country": "JP", "latitude": 35.68, "longitude": 139.69},
 ]
-NETFAC = [{"local_asn": a, "fac_id": f} for a in (16509, 14618) for f in (1, 2, 3)] + [{"local_asn": 64500, "fac_id": 4}]
+NETFAC = [{"local_asn": a, "fac_id": f} for a in (27357, 19994) for f in (1, 2, 3)] + [{"local_asn": 64500, "fac_id": 4}]
 IX = [{"id": 10, "name": "Example-IX", "city": "Frankfurt", "country": "DE"}, {"id": 11, "name": "Other-IX", "city": "Tokyo", "country": "JP"}]
 IXLAN = [{"id": 100, "ix_id": 10}, {"id": 101, "ix_id": 11}]
 IXPFX = [{"ixlan_id": 100, "prefix": "192.0.2.0/25"}, {"ixlan_id": 100, "prefix": "2001:db8:1::/64"}, {"ixlan_id": 999, "prefix": "203.0.113.0/24"},
@@ -130,10 +130,10 @@ class DescribeTest(unittest.TestCase):
         self.assertGreaterEqual(len(d["provider"]["how"]), 3)   # ranges, ASN and registry name all agree
         self.assertEqual(d["place"]["value"]["city"], "Frankfurt")
         self.assertEqual(d["place"]["confidence"], "high")
-        names = [c["name"] for c in d["datacenter"]["value"]]
-        self.assertEqual(names, ["Frankfurt DC", "Offenbach DC"])   # Ashburn is too far; nearest first
-        self.assertEqual(d["datacenter"]["confidence"], "medium")
-        self.assertIn("not proof", d["datacenter"]["how"][-1])
+        self.assertNotIn("datacenter", d)   # AWS runs its own buildings: no PeeringDB facility guess
+        rs = pewpath.describe_ip("192.0.2.200", asn=27357, rtt=2, origin=(50.1, 8.7), data=bundle(cloud=()))
+        self.assertEqual([c["name"] for c in rs["datacenter"]["value"]], ["Frankfurt DC", "Offenbach DC"])   # a hosting provider: nearest first
+        self.assertIn("not proof", rs["datacenter"]["how"][-1])
 
     def test_cdn_range_has_no_place(self):
         d = pewpath.describe_ip("203.0.113.9", asn=16509, data=bundle())
@@ -154,14 +154,14 @@ class DescribeTest(unittest.TestCase):
 
     def test_geoip_alone_is_a_weak_hint(self):
         geo = {"lat": 50.1, "lon": 8.7, "radius": 20, "city": "Frankfurt", "cc": "DE"}
-        d = pewpath.describe_ip("192.0.2.200", asn=16509, geo=geo, data=bundle(cloud=()))
+        d = pewpath.describe_ip("192.0.2.200", asn=27357, geo=geo, data=bundle(cloud=()))
         self.assertEqual(d["place"]["confidence"], "low")
         self.assertIn("hint", " ".join(d["place"]["how"]))
         dc = d["datacenter"]
         self.assertEqual(dc["confidence"], "low")   # weak hint: candidates, never a claim
         self.assertEqual([c["name"] for c in dc["value"]], ["Frankfurt DC", "Offenbach DC"])
         self.assertIn("weak", " ".join(dc["how"]))
-        coarse = pewpath.describe_ip("192.0.2.200", asn=16509, geo={"lat": 51.0, "lon": 9.0, "radius": 1000, "cc": "DE"}, data=bundle(cloud=()))
+        coarse = pewpath.describe_ip("192.0.2.200", asn=27357, geo={"lat": 51.0, "lon": 9.0, "radius": 1000, "cc": "DE"}, data=bundle(cloud=()))
         self.assertEqual(coarse["place"]["value"], {"cc": "DE"})
         self.assertNotIn("datacenter", coarse)
 
@@ -173,15 +173,15 @@ class DescribeTest(unittest.TestCase):
         self.assertNotIn("place", d)
 
     def test_rtt_bound_filters_candidates(self):
-        far = pewpath.describe_ip("192.0.2.200", asn=16509, rtt=2, origin=(39.0, -77.5), data=bundle(cloud=()))
+        far = pewpath.describe_ip("192.0.2.200", asn=27357, rtt=2, origin=(39.0, -77.5), data=bundle(cloud=()))
         self.assertEqual([c["name"] for c in far["datacenter"]["value"]], ["Ashburn DC"])
-        self.assertNotIn("datacenter", pewpath.describe_ip("192.0.2.200", asn=16509, rtt=2, origin=(0.0, 0.0), data=bundle(cloud=())))
-        self.assertNotIn("datacenter", pewpath.describe_ip("192.0.2.200", asn=16509, rtt=2, data=bundle(cloud=())))   # no origin: no bound
+        self.assertNotIn("datacenter", pewpath.describe_ip("192.0.2.200", asn=27357, rtt=2, origin=(0.0, 0.0), data=bundle(cloud=())))
+        self.assertNotIn("datacenter", pewpath.describe_ip("192.0.2.200", asn=27357, rtt=2, data=bundle(cloud=())))   # no origin: no bound
 
     def test_sibling_asns_pool_facilities(self):
-        d = pewpath.describe_ip("192.0.2.200", asn=14618, rtt=2, origin=(39.0, -77.5), data=bundle(cloud=()))
-        self.assertIn("AS14618", " ".join(d["datacenter"]["how"]))
-        self.assertIn("AS16509", " ".join(d["datacenter"]["how"]))
+        d = pewpath.describe_ip("192.0.2.200", asn=19994, rtt=2, origin=(39.0, -77.5), data=bundle(cloud=()))
+        self.assertIn("AS19994", " ".join(d["datacenter"]["how"]))
+        self.assertIn("AS27357", " ".join(d["datacenter"]["how"]))
 
     def test_hint_prefix_and_custom_hints(self):
         h = hints.Hints()

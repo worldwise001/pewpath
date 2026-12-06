@@ -201,6 +201,8 @@ def describe_ip(ip, *, asn=None, geo=None, name=None, rtt=None, data=None, hints
 def _datacenter(fac, asn, h, place, geo, rtt, origin):
     if not fac or not asn:
         return None
+    if asn in h.own_datacenter_asns:
+        return None   # these networks run their own buildings: a PeeringDB facility near them is a guess about someone else's
     pname = h.provider_asns.get(asn)
     asns = sorted({a for a, n in h.provider_asns.items() if n == pname} | {asn}) if pname else [asn]
     pool = {f.id: f for a in asns for f in fac.by_asn(a)}
