@@ -5,7 +5,7 @@
     "14618": {"own_datacenter": true, "name": "Amazon Web Services"},
     "15169": {"own_datacenter": true, "name": "Google"},
     "396982": {"own_datacenter": true, "name": "Google Cloud"},
-    "32934": {"own_datacenter": true, "name": "Facebook (Meta)"},
+    "32934": {"own_datacenter": true, "name": "Meta"},
     "8075": {"own_datacenter": true, "name": "Microsoft"},
     "8068": {"own_datacenter": true, "name": "Microsoft"},
     "8069": {"own_datacenter": true, "name": "Microsoft"},
