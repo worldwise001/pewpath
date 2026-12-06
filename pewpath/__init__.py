@@ -1,11 +1,22 @@
 """pewpath: infer where a traceroute path goes, from router names, hints and exchange data (stdlib only, no I/O)."""
 from . import datasets as datasets
+from .describe import describe_ip
 from .geohint import city_lookup, from_hostname
 from .hints import Hints, load
 from .hops import annotate_shared_ixs, corroborate_geo, drop_impossible_geo, placed_path, refine_hop_geo, set_geo_conf
 
 __version__ = "0.2.0"
 __all__ = [
-    "Hints", "__version__", "annotate_shared_ixs", "city_lookup", "corroborate_geo", "drop_impossible_geo", "from_hostname", "load", "placed_path",
-    "refine_hop_geo", "set_geo_conf",
+    "Hints",
+    "__version__",
+    "annotate_shared_ixs",
+    "city_lookup",
+    "corroborate_geo",
+    "describe_ip",
+    "drop_impossible_geo",
+    "from_hostname",
+    "load",
+    "placed_path",
+    "refine_hop_geo",
+    "set_geo_conf",
 ]

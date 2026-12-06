@@ -12,7 +12,11 @@ Schema (all sections optional):
     "prefix":   {"203.0.113.0/24": {"city": "Toronto", "cc": "CA"},        # or "lat"/"lon" instead of city
                  "198.51.100.7/32": {"lat": 43.7, "lon": -79.4, "label": "my VPS"}},
     "hostname": [{"pattern": "^derp(\\\\d+)[a-z]?\\\\.tailscale\\\\.com$", "map": {"21": "Toronto"}},
-                 {"pattern": "^[a-z]{2}([a-z]{3})\\\\d+-vip-", "iata": 1}]   # capture group 1 is an airport code
+                 {"pattern": "^[a-z]{2}([a-z]{3})\\\\d+-vip-", "iata": 1}],   # capture group 1 is an airport code
+    "provider": {"cloud": {"aws": "Amazon Web Services"},                  # cloud-range key -> provider name
+                 "asn": {"16509": "Amazon Web Services"},                  # origin ASN -> provider (siblings share a name)
+                 "hostname": [{"pattern": "\\.amazonaws\\.com$", "provider": "Amazon Web Services"}],
+                 "name": [{"pattern": "^AMAZON-", "provider": "Amazon Web Services"}]}   # registry AS name
   }
 """
 import json
@@ -53,6 +57,9 @@ class Hints:
             self.edge_asns, self.anycast_asns = frozenset(self.edge_asns), frozenset(self.anycast_asns)
             self.asn_places = MappingProxyType(dict(self.asn_places))
             self.prefixes, self.rules = tuple(self.prefixes), tuple(self.rules)
+            self.provider_asns = MappingProxyType(dict(self.provider_asns))
+            self.provider_clouds = MappingProxyType(dict(self.provider_clouds))
+            self.provider_hosts, self.provider_names = tuple(self.provider_hosts), tuple(self.provider_names)
             self.files, self.errors = tuple(self.files), tuple(self.errors)
             object.__setattr__(self, "_frozen", True)
         return self
@@ -61,6 +68,8 @@ class Hints:
         self.edge_asns, self.anycast_asns, self.asn_places = set(), set(), {}
         self.prefixes = []        # [(cidr, place, label)]: the caller builds its own lookup from these
         self.rules = []           # [(compiled, spec)]
+        self.provider_asns, self.provider_clouds = {}, {}   # ASN -> provider name; cloud-range key -> provider name
+        self.provider_hosts, self.provider_names = [], []   # [(compiled, provider)] on reverse DNS / on the registry AS name
         self.files, self.errors = [], []
 
     def load(self, paths):
@@ -101,6 +110,19 @@ class Hints:
                 self.prefixes.append((cidr, p, spec.get("label", "")))
             else:
                 self.errors.append(f"prefix {cidr}: unknown city {spec.get('city')!r} (give lat/lon)")
+        prov = d.get("provider") or {}
+        for asn, name in (prov.get("asn") or {}).items():
+            try:
+                self.provider_asns[int(str(asn).upper().removeprefix("AS"))] = str(name)
+            except ValueError:
+                self.errors.append(f"bad provider asn {asn!r}")
+        self.provider_clouds.update({str(k): str(v) for k, v in (prov.get("cloud") or {}).items()})
+        for key, into in (("hostname", self.provider_hosts), ("name", self.provider_names)):
+            for spec in prov.get(key) or []:
+                try:
+                    into.append((re.compile(spec["pattern"], re.I), str(spec["provider"])))
+                except (KeyError, re.error) as e:
+                    self.errors.append(f"provider {key} rule {spec!r}: {e}")
         for spec in d.get("hostname") or []:
             try:
                 self.rules.append((re.compile(spec["pattern"], re.I), spec))
