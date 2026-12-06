@@ -130,5 +130,38 @@ class ImpossibleGeoTest(unittest.TestCase):
         self.assertEqual([h["ttl"] for h in r["hops"][0]], [1, 2])
 
 
+class GeoConfidenceTest(unittest.TestCase):
+    NYC = {"lat": 40.7, "lon": -74.0, "radius": 5, "cc": "US", "city": "New York"}
+
+    def conf(self, **kw):
+        return pewpath.refine_hop_geo(hop(5, **kw)).get("geo_conf")
+
+    def test_plain_geoip_of_a_router_is_low(self):
+        self.assertEqual(self.conf(geo=dict(self.NYC)), "low")
+        self.assertEqual(self.conf(name="ae1.core.example.net", geo=dict(self.NYC)), "low")
+
+    def test_a_name_exchange_or_trusted_source_is_high(self):
+        coarse = {"lat": 37.75, "lon": -97.8, "radius": 1000, "cc": "US"}
+        self.assertEqual(self.conf(name="core1.yto20.example.net", geo=dict(coarse)), "high")
+        self.assertEqual(self.conf(geo=dict(coarse), ix={"name": "NYIIX", "city": "New York", "country": "US"}), "high")
+        self.assertEqual(self.conf(geo=dict(self.NYC, loc_src="cloud")), "high")
+
+    def test_a_name_that_agrees_with_geoip_confirms_it(self):
+        self.assertEqual(self.conf(name="core1.nyc2.example.net", geo=dict(self.NYC)), "high")
+        # ...and one that overrides it is high too
+        self.assertEqual(self.conf(name="core1.chicago.example.net", geo=dict(self.NYC)), "high")
+
+    def test_no_placement_no_confidence(self):
+        self.assertNotIn("geo_conf", pewpath.refine_hop_geo(hop(5)))
+        hops = [hop(1, rtt=1.0, geo=dict(self.NYC)), hop(2, rtt=1.0, geo={"lat": -6.2, "lon": 106.8, "radius": 5, "city": "Jakarta"})]
+        pewpath.drop_impossible_geo([pewpath.refine_hop_geo(h) for h in hops])
+        self.assertTrue(all("geo_conf" not in h for h in hops if h["geo_src"] == "rtt"))
+
+    def test_placed_path_reports_it(self):
+        coarse = {"cc": "DE", "radius": 1000, "lat": 51, "lon": 9}
+        r = pewpath.placed_path([hop(1, geo=dict(self.NYC)), hop(2, name="core1.fra1.example.net", geo=coarse)])
+        self.assertEqual([x[0]["geo_conf"] for x in r["hops"]], ["low", "high"])
+
+
 if __name__ == "__main__":
     unittest.main()

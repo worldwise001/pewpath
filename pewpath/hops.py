@@ -3,6 +3,7 @@
 A hop is a dict as a caller stores it with a trace: ttl, ip, name, rtt, asn, geo, and the annotations a caller adds
 (`ix` when the address is on an IXP peering LAN). This module only reads and annotates those dicts.
 
+  set_geo_conf         say how far to trust a hop's placement: "high", or "low" for plain GeoIP of a router
   refine_hop_geo       place a hop from its router name or the exchange it sits on, when GeoIP is only coarse
   annotate_shared_ixs  at an AS boundary, name the exchanges both networks are members of (a hint, not proof)
   drop_impossible_geo  drop placements that the round-trip times rule out (a 22 ms hop is not in Jakarta)
@@ -12,14 +13,41 @@ from . import geohint
 
 # GeoIP fixes from these sources are authoritative: a router name does not override them
 TRUSTED_SRC = ("hint", "cloud")
+# a name that says "Toronto" outranks a GeoIP fix this far away (a registrant's town is a few hundred km off)
+NAME_OVERRIDE_KM = 500
+
+
+def set_geo_conf(hop, hints=None):
+    """Set hop["geo_conf"] to "high" or "low" (or remove it when the hop has no placement) and return the hop.
+
+    GeoIP of a router address is a hint, not a fact: it is often the owner's registered address, or stale.
+    A placement is "high" when something other than plain GeoIP chose it (a router name, an exchange, a cloud
+    range or a hint) or when the router's name puts it where GeoIP does. Plain GeoIP that nothing confirms is "low".
+    """
+    g = hop.get("geo") or {}
+    if g.get("lat") is None:
+        hop.pop("geo_conf", None)
+    elif hop.get("geo_src") not in (None, "geoip") or g.get("loc_src") in TRUSTED_SRC:
+        hop["geo_conf"] = "high"
+    else:
+        place = geohint.from_hostname(hop["name"], hints=hints)[0] if hop.get("name") else None
+        agrees = place and not geohint.contradicts(g, place, NAME_OVERRIDE_KM)
+        hop["geo_conf"] = "high" if agrees and not geohint.is_coarse(g) else "low"
+    return hop
 
 
 def refine_hop_geo(hop, hints=None):
     """GeoIP often only knows a router's country (or its owner's HQ). Router names usually say
     where they are (yto20, sttlwa01, frankfurt): use that when GeoIP has no city, or when a name that
     stands on its own (numbered site code, CLLI, city word) puts the router somewhere GeoIP does not.
+    Sets `geo_conf` too (see set_geo_conf): plain GeoIP is a weak hint.
 
     Updates and returns `hop`, and changes nothing else. hints: a hints.Hints; default is the packaged one."""
+    _refine(hop, hints)
+    return set_geo_conf(hop, hints)
+
+
+def _refine(hop, hints):
     g = hop.get("geo") or {}
     ix = hop.get("ix")
     if ix and not hop.get("geo_src") and (geohint.is_coarse(g) or g.get("anycast")):
@@ -37,7 +65,7 @@ def refine_hop_geo(hop, hints=None):
         # a precise-looking fix is often the owner's registered address (a backbone router "in Florida"
         # named tor2): believe a strong name over it, unless the fix comes from a trusted source
         place, how = geohint.from_hostname(hop["name"], hints=hints)
-        if place and g.get("loc_src") not in TRUSTED_SRC and geohint.contradicts(g, place):
+        if place and g.get("loc_src") not in TRUSTED_SRC and geohint.contradicts(g, place, NAME_OVERRIDE_KM):
             hop["geo"] = dict(g, lat=place["lat"], lon=place["lon"], radius=50, city=place["city"], cc=place["cc"])
             hop["geo_src"] = how
         else:
@@ -90,6 +118,7 @@ def drop_impossible_geo(hops, slack_km=100):
         if worst is None or not bad[id(worst)]:
             return hops
         worst["geo_rejected"], worst["geo"], worst["geo_src"] = worst["geo"], None, "rtt"
+        worst.pop("geo_conf", None)
         live.remove(worst)
 
 
@@ -134,7 +163,7 @@ def placed_path(hops, hints=None):
         p = [round(g["lon"], 3), round(g["lat"], 3)]
         hop = {"ttl": h.get("ttl"), "ip": h.get("ip"), "name": h.get("name", ""), "rtt": h.get("rtt"),
                "asn": h.get("asn"), "as_name": h.get("as_name") or h.get("owner", ""),
-               "city": g.get("city", ""), "cc": g.get("cc", ""), "geo_src": h.get("geo_src", "geoip"),
+               "city": g.get("city", ""), "cc": g.get("cc", ""), "geo_src": h.get("geo_src", "geoip"), "geo_conf": h.get("geo_conf", "low"),
                "ix": (h.get("ix") or {}).get("name")}
         last_placed = n
         if pts and abs(pts[-1][0] - p[0]) < 0.3 and abs(pts[-1][1] - p[1]) < 0.3:
