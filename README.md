@@ -54,6 +54,13 @@ fac.by_asn(16509)                                              # where AWS is pr
 fac.near(50.11, 8.68, km=100)                                  # near Frankfurt, nearest first
 ```
 
+Say what one address probably is (provider, cloud region, exchange, place, candidate datacenters), each fact with a confidence and its evidence:
+
+```python
+facts = pewpath.describe_ip("198.51.100.5", asn=16509, as_name="AMAZON-02", data=data)
+facts["provider"]["value"]   # 'Amazon Web Services'
+```
+
 ## Docs
 
 - [Usage guide](https://github.com/worldwise001/pewpath/blob/main/docs/usage.md): hop format, results, guessing the exchange between two networks.

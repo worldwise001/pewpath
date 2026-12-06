@@ -78,3 +78,35 @@ print(hops[1]["ix_guess"])   # ['Example-IX']
 ```
 
 This is a hint only. The two networks may peer privately or at another exchange.
+
+## Describe an address
+
+`describe_ip` says what one address probably is, from the evidence you pass. It does no I/O: you fetch the data (see [Keeping data current](keeping-data-current.md)) and build it with `pewpath.datasets`.
+
+```python
+import pewpath
+from pewpath import datasets
+
+data = datasets.Bundle(
+    facilities=datasets.from_peeringdb(fac_rows, netfac_rows),
+    exchanges=datasets.exchanges_from_peeringdb(ix_rows, ixlan_rows, ixpfx_rows, netixlan_rows),
+    cloud=datasets.from_cloud_ranges("aws", ip_ranges_json),
+)
+facts = pewpath.describe_ip("198.51.100.5", asn=16509, as_name="AMAZON-02", geo=geoip_fix,
+                            name=rdns, rtt=21.4, origin=(50.11, 8.68), data=data)
+print(facts["provider"])   # {'value': 'Amazon Web Services', 'confidence': 'high', 'how': [...]}
+```
+
+Every fact is `{"value", "confidence", "how"}` with `confidence` `"high"`, `"medium"` or `"low"` and `how` a list of short evidence strings. A fact is missing when there is no evidence for it; pewpath never fills one in.
+
+| Fact | From | Confidence |
+| --- | --- | --- |
+| `network` | the `asn` and `as_name` you pass | high (your data) |
+| `provider` | published ranges, then the origin ASN (a public table in `hints.json`: sibling ASNs such as AWS 16509 and 14618 are one provider), then `as_name`, then reverse DNS patterns | high for ranges and ASN, medium for names; lower when sources disagree |
+| `cloud` | published ranges: provider, service, region (a CDN range has no place) | high |
+| `exchange` | the address is in a peering LAN prefix: exact. With only `asn` and `prev_asn`: exchanges both belong to | high / low |
+| `place` | router name, exchange, cloud region, your hints or GeoIP, with the usual [`geo_conf`](#geoip-is-a-hint-not-a-fact) rules | as `geo_conf`; country-only GeoIP gives just `cc` |
+| `datacenter` | a list of PeeringDB facilities of the provider's ASNs, nearest first, near the place and within the round-trip bound | medium at best; low with more than three or a weak GeoIP hint |
+
+Two limits to keep in mind. GeoIP is a weak hint: it is often stale, and IPv4 space is resold. A round-trip time only bounds distance from where it was measured, so it needs `origin` and never places an address by itself. Presence in a facility does not prove an address is there, so `datacenter` is a candidate list, and it is omitted when neither a place nor a round-trip bound narrows it.
+

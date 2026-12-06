@@ -11,6 +11,7 @@
 | `corroborate_geo(hops, km=300)` | Raise a `"low"` hop to `"medium"` when a better-placed hop of the same ASN is near. |
 | `drop_impossible_geo(hops, slack_km=100, origin=None)` | Unplace hops that the round-trip times rule out; with `origin=(lat, lon)` also each hop on its own. |
 | `placed_path(hops, hints=None, origin=None)` | Refine every hop, drop impossible ones, corroborate, then return the map points. |
+| `describe_ip(ip, *, asn, geo, name, rtt, data, hints, as_name, prev_asn, origin)` | What one address probably is: `network`, `provider`, `cloud`, `exchange`, `place`, `datacenter`, each `{value, confidence, how}`; absent without evidence. See [Describe an address](usage.md#describe-an-address). |
 | `annotate_shared_ixs(hops, ix_names)` | Set `ix_guess` at network boundaries. |
 | `load(extra_paths)` | Build a read-only `Hints` from the packaged file plus yours. |
 | `Hints` | The hints object that `load` returns. |
@@ -22,6 +23,10 @@
 - `pewpath.geohint.contradicts(geo, place)`: true when a GeoIP fix and a place are more than `km` (default 500) apart; `refine_hop_geo` uses 150.
 - `pewpath.hints.default()`: the shared `Hints` built from the packaged file.
 - `pewpath.datasets.from_peeringdb(fac_rows, netfac_rows, ix_rows=None, ixfac_rows=None)`: build an immutable `Facilities` from PeeringDB `fac` and `netfac` rows (plus `ix` and `ixfac` for exchange names). You fetch the rows; the builder does no I/O. `Facilities` has `by_asn(asn)`, `near(lat, lon, km, asn=None)` (nearest first), `asns()`, `schema` and `source`; each `Facility` has `id`, `name`, `city`, `cc`, `lat`, `lon`, `nets`, `asns`, `ixs` and `url`. A facility is where a network is present, not where one IP is. Keep the raw rows and rebuild after upgrading pewpath.
+- `pewpath.datasets.exchanges_from_peeringdb(ix_rows, ixlan_rows, ixpfx_rows, netixlan_rows=None)`: an immutable `Exchanges` from PeeringDB `ix`, `ixlan`, `ixpfx` and `netixlan` rows. `at(ip)` is the exchange whose peering LAN holds the address (longest prefix), `port_asn(ip)` the ASN PeeringDB lists for exactly that address, `members(ix)` the ASNs with a port, `of_asn(asn)` and `names_of_asn(asn)` the exchanges of a network (the latter is what `annotate_shared_ixs` wants). A prefix whose `ixlan` is unknown is skipped, never guessed.
+- `pewpath.datasets.from_cloud_ranges(provider, payload)`: a `pewpath.cloud.CloudRanges` from a published list: `provider` is `"aws"`, `"gcp"`, `"oracle"` (parsed JSON) or `"digitalocean"`, `"linode"` (RFC 8805 geofeed text). `lookup(ip)` returns provider, service, region, `cdn`, `place` and `prefix` for the longest matching prefix, or `None`. CDN ranges have no place.
+- `pewpath.datasets.Bundle(facilities=None, exchanges=None, cloud=())`: the datasets `describe_ip(data=...)` can use; `cloud` is one `CloudRanges` or a tuple.
+- `Hints` also carries a `provider` section of `hints.json`: `provider_asns` (origin ASN to provider name; sibling ASNs of one company share a name), `provider_clouds`, and regex rules for reverse DNS (`provider_hosts`) and the registry AS name (`provider_names`). Extra hint files can add to all of them.
 
 ## State and side effects
 
