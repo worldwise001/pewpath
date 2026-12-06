@@ -108,7 +108,7 @@ class DescribeTest(unittest.TestCase):
 
     def test_exchange_lan_is_exact(self):
         d = pewpath.describe_ip("192.0.2.5", asn=64500, data=bundle())
-        self.assertEqual(d["exchange"]["value"], {"name": "Example-IX", "city": "Frankfurt", "cc": "DE"})
+        self.assertEqual(d["exchange"]["value"], {"name": "Example-IX", "city": "Frankfurt", "cc": "DE", "member_asn": 64500})
         self.assertEqual(d["exchange"]["confidence"], "high")
         self.assertIn("AS64500", " ".join(d["exchange"]["how"]))
         self.assertEqual(d["place"]["value"]["city"], "Frankfurt")   # a port at the exchange is at the exchange

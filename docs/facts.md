@@ -29,7 +29,7 @@ Notes on reading them:
 | `network` | `{asn, name}`, each present only if you passed it |
 | `provider` | the provider name, a string |
 | `cloud` | `{provider, service, region, cdn, provider_name}`; empty keys are omitted |
-| `exchange` | `{name, city, cc}` for an exact match; a list of exchange names for a guess |
+| `exchange` | `{name, city, cc, member_asn}` for an exact match: the address is a member network's router port on that exchange's peering LAN, and `member_asn` is the network PeeringDB lists for the address (`None` when it lists none). A list of exchange names for a guess |
 | `anonymizer` | `{kind, name}`; `name` is omitted for Tor |
 | `reputation` | a list of `{name, level, kind}` |
 | `network_type` | `residential`, `mobile`, `datacenter` or `other`; the fact also has a `detail` key |

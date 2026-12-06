@@ -133,7 +133,7 @@ def describe_ip(ip, *, asn=None, geo=None, name=None, rtt=None, data=None, hints
     ex_hit = data.exchanges.at(ip) if data.exchanges else None
     if ex_hit:
         member = data.exchanges.port_asn(ip)
-        out["exchange"] = _fact({"name": ex_hit.name, "city": ex_hit.city, "cc": ex_hit.cc}, "high",
+        out["exchange"] = _fact({"name": ex_hit.name, "city": ex_hit.city, "cc": ex_hit.cc, "member_asn": member}, "high",
                                 "address is inside an exchange peering LAN: a member's router port",
                                 f"PeeringDB lists it as AS{member}'s port" if member else "")
     elif data.exchanges and asn and prev_asn and asn != prev_asn:
