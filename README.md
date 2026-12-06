@@ -7,6 +7,9 @@
 
 Infer where a traceroute path goes. Pure Python, standard library only, no network and no I/O.
 
+> [!WARNING]
+> **Experimental, and written almost entirely by an AI (Claude) under human direction.** It has unit tests, but it hasn't had a careful human review. Its answers are inferences from hostnames and hints, not ground truth, so treat every placement as a guess. Read the code before relying on it for anything you care about.
+
 It works from three kinds of evidence: router hostnames (airport codes, CLLI codes, city names, vendor naming
 schemes), internet exchange (IXP) data you supply, and location hints for networks. Given a list of hops it can
 place a hop when GeoIP only knows the country, name the exchanges two neighbouring networks share, and turn the
