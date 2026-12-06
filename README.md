@@ -61,11 +61,23 @@ print(facts["provider"]["value"], facts["provider"]["confidence"])   # Amazon We
 
 ## Docs
 
-- [Usage guide](https://github.com/worldwise001/pewpath/blob/main/docs/usage.md): hop format, results, confidence levels, round-trip checks, guessing the exchange between two networks.
-- [Describe an address](https://github.com/worldwise001/pewpath/blob/main/docs/describe-ip.md): `describe_ip`, the datasets it uses, and what each fact means.
+Guides, to get something done:
+
+- [Usage guide](https://github.com/worldwise001/pewpath/blob/main/docs/usage.md): place a hostname, a trace or one host, and read the result.
+- [Describe an address](https://github.com/worldwise001/pewpath/blob/main/docs/describe-ip.md): say what one address probably is, with `describe_ip`.
 - [Custom hints](https://github.com/worldwise001/pewpath/blob/main/docs/hints.md): add your own hostname rules and network facts.
+- [Keeping data current](https://github.com/worldwise001/pewpath/blob/main/docs/keeping-data-current.md): a refresh pattern and a working script.
+
+Reference, to look something up:
+
 - [API reference](https://github.com/worldwise001/pewpath/blob/main/docs/api.md): every function, state and side effects, versioning.
-- [Keeping data current](https://github.com/worldwise001/pewpath/blob/main/docs/keeping-data-current.md): what to fetch for each function, how often, and a refresher pattern.
+- [Facts from `describe_ip`](https://github.com/worldwise001/pewpath/blob/main/docs/facts.md): evidence, confidence and shape of each fact.
+- [Hints file format](https://github.com/worldwise001/pewpath/blob/main/docs/hints-format.md): every section of a hints file, and precedence.
+- [Data sources](https://github.com/worldwise001/pewpath/blob/main/docs/data-sources.md): what each function reads and how fast it changes.
+
+Background, to understand why:
+
+- [How pewpath judges a placement](https://github.com/worldwise001/pewpath/blob/main/docs/confidence.md): why GeoIP is a hint, confidence levels, what round-trip times can prove.
 
 ## License
 

@@ -1,6 +1,6 @@
 # Usage guide
 
-How to place one hostname or a whole trace, read the result, and judge how far to trust it.
+A guide to placing one hostname or a whole trace and reading the result.
 
 To describe a single address instead of a path, see [Describe an address](describe-ip.md).
 
@@ -82,39 +82,17 @@ Every key is optional.
 
 To do this for one hop without building a path, call `pewpath.refine_hop_geo(hop)`.
 
-## How far to trust a placement (`geo_conf`)
+## Read the confidence (`geo_conf`)
 
-For a router, GeoIP often returns the owner's registered address (a backbone router named `tor2` "in Florida"), or data that has gone stale. pewpath treats it as a weak hint and marks every placed hop with `geo_conf`:
+Every placed hop carries `geo_conf`, which says how far to trust the place:
 
-| Level | When |
-| --- | --- |
-| `"high"` | Something other than plain GeoIP chose the place (a router name, an exchange, a cloud range or one of your hints), or the router's name puts it where GeoIP does. |
-| `"medium"` | Plain GeoIP that something else supports (see below). |
-| `"low"` | Plain GeoIP of a router address with nothing to confirm it. |
+- `"high"`: a router name, an exchange, a cloud range or one of your hints chose it.
+- `"medium"`: plain GeoIP that something else supports.
+- `"low"`: plain GeoIP of a router address with nothing to confirm it.
 
-A caller that draws the path should show `"low"` hops less firmly than `"high"` ones, and say so.
+Draw `"low"` hops less firmly than `"high"` ones, and say so. To set `geo_conf` on one hop, call `pewpath.set_geo_conf(hop)`.
 
-### Getting from low to medium
-
-There are two ways a plain GeoIP fix becomes `"medium"`:
-
-- **Several databases agree.** Look the address up in more than one GeoIP database and put one `{lat, lon}` per database in `geo["geo_votes"]`. If they agree within 300 km, the hop is `"medium"`. Databases often copy the same registry data, so this is weaker than a name.
-- **A hop of the same network is near.** `pewpath.corroborate_geo(hops)`, which `placed_path` calls, raises a `"low"` hop to `"medium"` when a `"medium"` or `"high"` hop of the same ASN is within 300 km.
-
-Two things keep a hop at `"low"` even with votes:
-
-- The databases are spread over more than 300 km.
-- The hop's `asn` differs from `geo["asn"]` (the ASN the database implies). The block was probably resold.
-
-### Rules pewpath follows
-
-- A name that stands on its own (numbered site code, CLLI, city word) beats a GeoIP fix more than 150 km away, unless the fix comes from a cloud range or a hint.
-- pewpath never infers one address's location from a neighbour or from its covering prefix. IPv4 space has been split up and resold, so a registered or GeoIP location often belongs to a previous owner, and neighbouring addresses can be different networks in different places.
-- `corroborate_geo` only raises confidence. It never moves or places a hop.
-- Round-trip times can still unplace a hop at any confidence level (next section).
-- pewpath cannot tell which hop is the traced destination. Decide in your code how to treat it.
-
-To set `geo_conf` on one hop, call `pewpath.set_geo_conf(hop)`.
+Why GeoIP is only a hint, and the exact rules for each level: [How pewpath judges a placement](confidence.md).
 
 ## Round-trip time checks
 
@@ -128,11 +106,21 @@ Give each hop an `rtt` in milliseconds and `placed_path` drops placements that t
 
 Pass `origin=(lat, lon)` to `placed_path` or `drop_impossible_geo`. Each reply is then also checked on its own: it came from at most `rtt / 2 * 200` km away, so a 5 ms hop is not in London.
 
-### Limits of the check
+Round-trip times only reject placements; they never create one. What the check can and cannot do: [Limits of the round-trip check](confidence.md#limits-of-the-round-trip-check).
 
-- With a single vantage point, round-trip times only bound distance. They reject placements and never create one.
-- The traced destination's own reply is one of the hops, so its round-trip time already bounds how far it is from the first public hops.
-- pewpath does not tighten the speed-of-light bound for hops it cannot rule out. On real traces, transatlantic and Sydney paths come within about 70% of that bound, so a stricter stretch factor would drop correct hops.
+## Place one host
+
+`place_host` says where one remote host belongs on a map. Pass what you know: its GeoIP record, its ASN, and the last placed hop of a traceroute to it. Here GeoIP knows only the country and the network is AWS, so the host goes to the traceroute's last hop, at low confidence:
+
+```python
+import pewpath
+
+fact = pewpath.place_host({"cc": "US"}, 16509, route=[8.68, 50.11])
+print(fact["value"]["via"], fact["value"]["at"], fact["confidence"])   # traceroute [8.68, 50.11] low
+print(fact["how"][0])   # last placed hop of our own traceroute
+```
+
+Every argument and result key: [API reference](api.md#placing-a-host).
 
 ## Guess the exchange between two networks
 

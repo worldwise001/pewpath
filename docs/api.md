@@ -52,7 +52,7 @@ It returns one fact, `{value, confidence, how}`. `confidence` is `"high"` when a
 | `ping_bad` | A ping time from `home` rules out a plain GeoIP position. The host is then `unplaced`, or placed by `route` when you pass one. |
 | `coarse` | A guess: unplaced, or placed only by registry address. |
 
-When the GeoIP record is country-level or missing (no `lat`, or a `radius` of 500 km or more), and nothing better placed it (anycast, a CDN, a located `loc_src` or a matching PoP), `place_host` falls back to `route`. For a network marked `own_datacenter` in the [hints](hints.md#asn), the host answers from inside its own datacenters, so the placed hop is only the nearest one before it. It is still used, at low confidence, and `how` says so.
+When the GeoIP record is country-level or missing (no `lat`, or a `radius` of 500 km or more), and nothing better placed it (anycast, a CDN, a located `loc_src` or a matching PoP), `place_host` falls back to `route`. For a network marked `own_datacenter` in the [hints](hints-format.md#asn), the host answers from inside its own datacenters, so the placed hop is only the nearest one before it. It is still used, at low confidence, and `how` says so.
 
 `ping_rules_out(home, ll, rtt, radius=0, slack=100)` is the check behind `ping_bad`. It is true when a round trip from `home` is too short to reach `ll` at light-in-fibre speed. `home` and `ll` are `[lon, lat]`, `rtt` is in milliseconds, `radius` is the error radius of `ll` in km and `slack` is extra km allowed on top.
 
@@ -72,7 +72,7 @@ Returns what one address probably is, as a dict of facts. Each fact is `{value, 
 - `place`
 - `datacenter`
 
-Arguments and facts are explained in [Describe an address](describe-ip.md).
+Arguments: [Describe an address](describe-ip.md). Evidence, confidence and `value` shape of each fact: [Facts from `describe_ip`](facts.md).
 
 ## Hints
 
@@ -82,7 +82,7 @@ Arguments and facts are explained in [Describe an address](describe-ip.md).
 | `Hints` | The hints object that `load` returns. |
 | `pewpath.hints.default()` | The shared `Hints` built from the packaged file. |
 
-File format and the `Hints` attributes: [Custom hints](hints.md).
+Loading your own file: [Custom hints](hints.md). File format and the `Hints` attributes: [Hints file format](hints-format.md).
 
 ## Datasets
 
@@ -99,7 +99,7 @@ File format and the `Hints` attributes: [Custom hints](hints.md).
 | `from_onionoo(relays_json, fetched_at=None)` | Onionoo `details` output | `AddressList`, kind `tor-relay` |
 | `from_mullvad_relays(relays_json, fetched_at=None)` | Mullvad's public relay list | `AddressList`, kind `vpn`, named "Mullvad" |
 
-What to fetch for each, and how often: [Keeping data current](keeping-data-current.md).
+What to fetch for each, and how often: [Data sources](data-sources.md).
 
 ### Facilities
 
