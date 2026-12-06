@@ -1,7 +1,7 @@
 """pewpath: infer where a traceroute path goes, from router names, hints and exchange data (stdlib only, no I/O)."""
 from . import datasets as datasets
 from .describe import describe_ip
-from .geohint import city_lookup, from_hostname
+from .geohint import city_lookup, from_hostname, places
 from .hints import Hints, load
 from .hops import annotate_shared_ixs, corroborate_geo, drop_impossible_geo, placed_path, refine_hop_geo, set_geo_conf
 from .placement import ping_rules_out, place_host
@@ -20,6 +20,7 @@ __all__ = [
     "ping_rules_out",
     "place_host",
     "placed_path",
+    "places",
     "refine_hop_geo",
     "set_geo_conf",
 ]
