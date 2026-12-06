@@ -20,7 +20,7 @@ Notes on reading them:
 - `provider` uses the origin ASN table in `hints.json`, which is public data. Sibling ASNs such as AWS 16509 and 14618 are one provider.
 - `anonymizer` with `kind: hosting` reads "datacenter address". It says nothing about VPN use.
 - `reputation` means "listed", not "malicious". Blocklists have false positives, shared addresses and stale entries.
-- There is no `datacenter` fact. A network's presence in a facility does not show that an address is there, so pewpath does not guess one.
+- `datacenter`: presence in a facility does not prove an address is there, so this is a candidate list, nearest first, omitted when neither a place nor a round-trip bound narrows it. Networks marked `own_datacenter` get none.
 
 ## Shape of each `value`
 
@@ -33,6 +33,7 @@ Notes on reading them:
 | `anonymizer` | `{kind, name}`; `name` is omitted for Tor |
 | `reputation` | a list of `{name, level, kind}` |
 | `network_type` | `residential`, `mobile`, `datacenter` or `other`; the fact also has a `detail` key |
+| `datacenter` | a list of up to 10 `{name, city, cc, lat, lon, url, km}` |
 | `place` | `{city, cc, lat, lon, radius}`, or `{cc}` |
 
 ## Network type

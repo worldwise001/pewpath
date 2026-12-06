@@ -52,7 +52,7 @@ Each part of the bundle is optional:
 | `lists` | `datasets.from_cidr_list` and the Tor and Mullvad builders | `anonymizer`, `reputation`, `network_type` |
 | `networks` | `datasets.networks_from_peeringdb` | `network_type` |
 
-A bundle also takes `facilities`, but `describe_ip` does not read it. A facility list says where a network is present, not where one address is, so pewpath no longer guesses a datacenter from it.
+`facilities` (built with `datasets.from_peeringdb`) feeds the `datacenter` fact: candidate facilities, never a single claim. Networks marked `own_datacenter` get none. pewpew-map does not show this fact for now.
 
 Where to get each source and how often to refresh it: [Keeping data current](keeping-data-current.md). Builder signatures: [API reference](api.md#datasets).
 
@@ -72,7 +72,7 @@ All arguments after `ip` are keyword-only and optional.
 
 ## Read the facts
 
-`describe_ip` can return eight facts: `network`, `provider`, `cloud`, `exchange`, `anonymizer`, `reputation`, `network_type` and `place`. Start with `network_type`, the headline: `residential`, `mobile`, `datacenter` or `other`.
+`describe_ip` can return nine facts: `network`, `provider`, `cloud`, `exchange`, `anonymizer`, `reputation`, `network_type`, `place` and `datacenter`. Start with `network_type`, the headline: `residential`, `mobile`, `datacenter` or `other`.
 
 What evidence each fact needs, its confidence and the shape of its `value`: [Facts from `describe_ip`](facts.md).
 
