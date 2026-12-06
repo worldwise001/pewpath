@@ -14,7 +14,7 @@ from . import geohint
 # GeoIP fixes from these sources are authoritative: a router name does not override them
 TRUSTED_SRC = ("hint", "cloud")
 # a name that says "Toronto" outranks a GeoIP fix this far away (a registrant's town is a few hundred km off)
-NAME_OVERRIDE_KM = 500
+NAME_OVERRIDE_KM = 150
 
 
 def set_geo_conf(hop, hints=None):

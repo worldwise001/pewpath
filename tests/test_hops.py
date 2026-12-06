@@ -48,6 +48,13 @@ class HopPlacementTest(unittest.TestCase):
         weak = pewpath.refine_hop_geo(hop(9, name="chi-bb2.example.net", geo=dict(lauderdale)))
         self.assertEqual(weak["geo"]["city"], "Fort Lauderdale")
 
+    def test_a_name_beats_a_fix_in_the_next_town_but_not_a_neighbouring_suburb(self):
+        lanark = {"lat": 42.1, "lon": -89.95, "radius": 5, "cc": "US", "city": "Lanark"}   # 180 km from Chicago
+        self.assertEqual(pewpath.refine_hop_geo(hop(4, name="core1.chicago.example.net", geo=dict(lanark)))["geo"]["city"], "Chicago")
+        oak = {"lat": 37.80, "lon": -122.27, "radius": 5, "cc": "US", "city": "Oakland"}     # 60 km from San Jose
+        h = pewpath.refine_hop_geo(hop(4, name="core1.sjc1.example.net", geo=dict(oak)))
+        self.assertEqual((h["geo"]["city"], h["geo_src"]), ("Oakland", "geoip"))
+
     def test_he_site_codes(self):
         h = pewpath.refine_hop_geo(hop(3, name="100ge0-36.core1.ash1.he.net", geo={"cc": "US", "radius": 1000,
                                                                                     "lat": 37.75, "lon": -97.8}))
