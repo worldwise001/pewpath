@@ -8,6 +8,7 @@ Every public function and object, grouped by task. For worked examples, start wi
 | --- | --- |
 | `from_hostname(name, expect_cc=None, hints=None)` | Place and matching rule for one hostname, or `(None, None)`. |
 | `city_lookup(city, cc=None)` | Look up a city in the built-in gazetteer. |
+| `places()` | The gazetteer as a list of `{city, cc, lat, lon}` dicts, most important first. A map can label a prefix of it. |
 
 ## Hops and paths
 
@@ -21,6 +22,26 @@ These take the hop dicts described in the [usage guide](usage.md#place-a-whole-t
 | `corroborate_geo(hops, km=300)` | Raise a `"low"` hop to `"medium"` when a better-placed hop of the same ASN is near. |
 | `drop_impossible_geo(hops, slack_km=100, origin=None)` | Unplace hops that the round-trip times rule out. With `origin=(lat, lon)`, also check each hop on its own. |
 | `annotate_shared_ixs(hops, ix_names)` | Set `ix_guess` at network boundaries. |
+
+## Placing a host
+
+`place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, home=None, hints=None)`
+
+Where one remote host sits on a map and how sure we are. You pass what you already know: its GeoIP or hint record (`geo`), its origin ASN, the CDN PoPs that serve you (`pops`, `pop_asn`), the last placed hop of a traceroute to it (`route`, `[lon, lat]`), a ping time (`rtt`) and your own location (`home`, only when it is real). Nothing is fetched or drawn. It returns one fact, `{value, confidence, how}`, where `value` has:
+
+| Key | Meaning |
+| --- | --- |
+| `via` | What placed it: `"pop"`, `"anycast"`, `"traceroute"`, `"edge"`, the record's own `loc_src` (`cloud`, `hint`, `hostname`, `asn`, `registry`) or `"geoip"`. |
+| `at` | `[lon, lat]` when a position is known, else `None`. |
+| `pop` | The PoP dict when `via` is `"pop"`. |
+| `anycast`, `edge` | The address has no single place (anycast), or is a CDN box near you (edge). |
+| `unplaced` | Nothing better than "somewhere in this country": don't draw it on a centroid. |
+| `ping_bad` | A ping time from `home` rules out the GeoIP position (also sets `unplaced`). |
+| `coarse` | A guess: unplaced, or placed only by registry address. |
+
+A country-level or missing GeoIP record falls back to `route`, unless the network is an `own_datacenter` ASN in the [hints](hints.md): its hosts answer from inside its own datacenters, so a traceroute's last placed hop is a transit router, not the host.
+
+`ping_rules_out(home, ll, rtt, radius=0, slack=100)` is the check behind `ping_bad`: true when a round trip from `home` is too short to reach `ll` at light-in-fibre speed.
 
 ## Addresses
 

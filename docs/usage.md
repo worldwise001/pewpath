@@ -13,10 +13,10 @@ import pewpath
 
 place, how = pewpath.from_hostname("core2.fmt2.he.net")
 print(place)   # {'city': 'Fremont', 'cc': 'US', 'lat': 37.55, 'lon': -121.99}
-print(how)     # hint: Hurricane Electric router names use their own site codes: co
+print(how)     # hint: Hurricane Electric site code
 ```
 
-`how` is cut to 60 characters after `hint: `.
+For a hostname rule, `how` is `hint: ` and the rule's `note` up to its first colon, so write a short rule name before any example in a `note`.
 
 It recognises:
 

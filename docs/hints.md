@@ -56,13 +56,17 @@ A list of rules. Each has a `pattern` (a regular expression, matched case-insens
 - `"iata": 1` treats that capture group as an airport code.
 - `"city"` and `"cc"` give one fixed place for every match.
 
+An optional `"note"` names the rule. `from_hostname` reports it as `hint: <note up to its first colon>`, so start it with a short name ("Apple edge: uschi6-vip-...").
+
+A rule whose `map` has no entry for the captured code is skipped, so a `map` rule for a network's own city codes can sit before an `iata` rule for the codes that are airports.
+
 ### `asn`
 
 Facts about a network, keyed by AS number:
 
 - `{"36183": {"kind": "edge"}}` marks a CDN or edge network. It appears in `Hints.edge_asns`.
 - `"kind": "anycast"` works the same way and appears in `Hints.anycast_asns`.
-- `"own_datacenter": true` marks a network large enough to run its own datacenters (AWS, Google, Cloudflare, Akamai). It appears in `Hints.own_datacenter_asns`. Its hosts answer from inside those datacenters, so the last traceroute hop we can place is a transit router on the way, not the host: callers should not use that hop to place them. It combines with `kind`.
+- `"own_datacenter": true` marks a network large enough to run its own datacenters (AWS, Google, Microsoft, Facebook, GitHub, Cloudflare, Akamai, OVHcloud). It appears in `Hints.own_datacenter_asns`. Its hosts answer from inside those datacenters, so the last traceroute hop we can place is a transit router on the way, not the host: callers should not use that hop to place them. It combines with `kind`.
 - Adding `city` and `cc` pins the ASN to one place. It appears in `Hints.asn_places`.
 
 ### `prefix`
