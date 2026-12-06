@@ -1,38 +1,169 @@
 # API reference
 
-## Top-level functions
+Every public function and object, grouped by task. For worked examples, start with the [usage guide](usage.md).
+
+## Hostnames and places
 
 | Name | What it does |
 | --- | --- |
 | `from_hostname(name, expect_cc=None, hints=None)` | Place and matching rule for one hostname, or `(None, None)`. |
 | `city_lookup(city, cc=None)` | Look up a city in the built-in gazetteer. |
-| `refine_hop_geo(hop, hints=None)` | Update one hop's `geo`, `geo_src` and `geo_conf` in place. |
+
+## Hops and paths
+
+These take the hop dicts described in the [usage guide](usage.md#place-a-whole-trace), change them in place and return them.
+
+| Name | What it does |
+| --- | --- |
+| `placed_path(hops, hints=None, origin=None)` | Refine every hop, drop impossible ones, corroborate, then return the map points (or `None`). |
+| `refine_hop_geo(hop, hints=None)` | Update one hop's `geo`, `geo_src` and `geo_conf`. |
 | `set_geo_conf(hop, hints=None)` | Set `geo_conf`: `"high"`, `"medium"` (GeoIP databases agree) or `"low"` (plain GeoIP of a router). |
 | `corroborate_geo(hops, km=300)` | Raise a `"low"` hop to `"medium"` when a better-placed hop of the same ASN is near. |
-| `drop_impossible_geo(hops, slack_km=100, origin=None)` | Unplace hops that the round-trip times rule out; with `origin=(lat, lon)` also each hop on its own. |
-| `placed_path(hops, hints=None, origin=None)` | Refine every hop, drop impossible ones, corroborate, then return the map points. |
-| `describe_ip(ip, *, asn, geo, name, rtt, data, hints, as_name, prev_asn, origin, now)` | What one address probably is: `network`, `provider`, `cloud`, `exchange`, `anonymizer`, `reputation`, `network_type`, `place`, `datacenter`, each `{value, confidence, how}`; absent without evidence. See [Describe an address](usage.md#describe-an-address). |
+| `drop_impossible_geo(hops, slack_km=100, origin=None)` | Unplace hops that the round-trip times rule out. With `origin=(lat, lon)`, also check each hop on its own. |
 | `annotate_shared_ixs(hops, ix_names)` | Set `ix_guess` at network boundaries. |
-| `load(extra_paths)` | Build a read-only `Hints` from the packaged file plus yours. |
-| `Hints` | The hints object that `load` returns. |
 
-## Submodules
+## Addresses
+
+`describe_ip(ip, *, asn=None, geo=None, name=None, rtt=None, data=None, hints=None, as_name=None, prev_asn=None, origin=None, now=None)`
+
+Returns what one address probably is, as a dict of facts. Each fact is `{value, confidence, how}` and is absent without evidence. The possible facts:
+
+- `network`
+- `provider`
+- `cloud`
+- `exchange`
+- `anonymizer`
+- `reputation`
+- `network_type`
+- `place`
+- `datacenter`
+
+Arguments and facts are explained in [Describe an address](describe-ip.md).
+
+## Hints
+
+| Name | What it does |
+| --- | --- |
+| `load(extra=())` | Build a read-only `Hints` from the packaged file plus the paths you list. |
+| `Hints` | The hints object that `load` returns. |
+| `pewpath.hints.default()` | The shared `Hints` built from the packaged file. |
+
+File format and the `Hints` attributes: [Custom hints](hints.md).
+
+## Datasets
+
+`pewpath.datasets` builds immutable reference datasets from rows you fetched. The builders do no I/O. Keep the raw rows and rebuild after upgrading pewpath.
+
+| Builder | Input | Returns |
+| --- | --- | --- |
+| `from_peeringdb(fac_rows, netfac_rows, ix_rows=None, ixfac_rows=None)` | PeeringDB `fac` and `netfac` rows, plus `ix` and `ixfac` for exchange names | `Facilities` |
+| `exchanges_from_peeringdb(ix_rows, ixlan_rows, ixpfx_rows, netixlan_rows=None)` | PeeringDB `ix`, `ixlan`, `ixpfx` and `netixlan` rows | `Exchanges` |
+| `from_cloud_ranges(provider, payload)` | A provider's published range list | `pewpath.cloud.CloudRanges` |
+| `networks_from_peeringdb(net_rows)` | PeeringDB `net` rows | `Networks` |
+| `from_cidr_list(kind, name, lines, level=None, fetched_at=None, max_entries=1_000_000)` | Published text of IPs or CIDRs | `iplist.AddressList` |
+| `from_tor_exit_list(lines, fetched_at=None)` | The Tor Project bulk exit list | `AddressList`, kind `tor-exit` |
+| `from_onionoo(relays_json, fetched_at=None)` | Onionoo `details` output | `AddressList`, kind `tor-relay` |
+| `from_mullvad_relays(relays_json, fetched_at=None)` | Mullvad's public relay list | `AddressList`, kind `vpn`, named "Mullvad" |
+
+What to fetch for each, and how often: [Keeping data current](keeping-data-current.md).
+
+### Facilities
+
+A facility is where a network is present, not where one IP is.
+
+| `Facilities` member | Returns |
+| --- | --- |
+| `by_asn(asn)` | Facilities where the ASN is present. |
+| `near(lat, lon, km, asn=None)` | Facilities within `km` of a point, nearest first. |
+| `asns()` | Every ASN with at least one facility. |
+| `schema`, `source` | Dataset schema version and source name. |
+
+Each `Facility` has:
+
+- `id`
+- `name`
+- `city`
+- `cc`
+- `lat`
+- `lon`
+- `nets`
+- `asns`
+- `ixs`
+- `url`
+
+### Exchanges
+
+| `Exchanges` member | Returns |
+| --- | --- |
+| `at(ip)` | The exchange whose peering LAN holds the address (longest prefix), or `None`. |
+| `port_asn(ip)` | The ASN PeeringDB lists for exactly that address. |
+| `members(ix)` | The ASNs with a port at the exchange. |
+| `of_asn(asn)` | The exchanges of a network. |
+| `names_of_asn(asn)` | The same, as a set of names. This is what `annotate_shared_ixs` wants. |
+
+A prefix whose `ixlan` is unknown is skipped, never guessed.
+
+### Cloud ranges
+
+`provider` selects the parser and the payload type:
+
+| `provider` | `payload` |
+| --- | --- |
+| `"aws"`, `"gcp"`, `"oracle"` | parsed JSON |
+| `"digitalocean"`, `"linode"` | RFC 8805 geofeed text |
+
+`CloudRanges.lookup(ip)` returns a dict for the longest matching prefix, or `None`. Its keys:
+
+- `provider`
+- `service`
+- `region`
+- `cdn`
+- `place` (CDN ranges have no place)
+- `prefix`
+
+### Networks
+
+`Networks.get(asn)` returns a `Network`, or `None`. Its `info_type` is PeeringDB's self-declared type (Cable/DSL/ISP, Content, NSP, Enterprise, Educational/Research, ...).
+
+### Address lists
+
+`from_cidr_list` reads bare IPs or CIDRs, v4 and v6, with `#` and `;` comments.
+
+`kind` is one of:
+
+- `"tor-exit"`
+- `"tor-relay"`
+- `"vpn"`
+- `"proxy"`
+- `"blocklist"` (give `level`; 1 = fewest false positives)
+
+Behaviour:
+
+- More than `max_entries` ranges raises `ValueError` rather than keeping part of a list.
+- Ranges are merged and stored compactly, and a lookup is a binary search.
+- `from_onionoo` takes the OR addresses of all running relays.
+
+Two wrappers look an address up across several lists:
+
+- `datasets.Anonymizers(lists).at(ip)` returns the matching lists, ordered exit, relay, vpn, proxy.
+- `datasets.Reputation(lists).at(ip)` returns the matching blocklists, most severe (lowest level) first.
+
+Being listed is not proof of anything: blocklists have false positives, shared addresses and stale entries.
+
+### Bundle
+
+`datasets.Bundle(facilities=None, exchanges=None, cloud=(), lists=(), networks=None)` holds the datasets that `describe_ip(data=...)` can use.
+
+- `cloud` is one `CloudRanges` or a tuple.
+- `lists` carries address lists, and `networks` a `Networks`.
+- `fetched_at` on a list plus `now=` on `describe_ip` puts "fetched 2h ago" in a fact's `how`.
+- Expiry is yours: drop a list that is too old before building the bundle.
+
+## `pewpath.geohint` helpers
 
 - `pewpath.geohint.PLACES`: the gazetteer of cities.
 - `pewpath.geohint.is_coarse(geo)`: true when a GeoIP fix only knows the country, or nothing.
-- `pewpath.geohint.contradicts(geo, place)`: true when a GeoIP fix and a place are more than `km` (default 500) apart; `refine_hop_geo` uses 150.
-- `pewpath.hints.default()`: the shared `Hints` built from the packaged file.
-- `pewpath.datasets.from_peeringdb(fac_rows, netfac_rows, ix_rows=None, ixfac_rows=None)`: build an immutable `Facilities` from PeeringDB `fac` and `netfac` rows (plus `ix` and `ixfac` for exchange names). You fetch the rows; the builder does no I/O. `Facilities` has `by_asn(asn)`, `near(lat, lon, km, asn=None)` (nearest first), `asns()`, `schema` and `source`; each `Facility` has `id`, `name`, `city`, `cc`, `lat`, `lon`, `nets`, `asns`, `ixs` and `url`. A facility is where a network is present, not where one IP is. Keep the raw rows and rebuild after upgrading pewpath.
-- `pewpath.datasets.exchanges_from_peeringdb(ix_rows, ixlan_rows, ixpfx_rows, netixlan_rows=None)`: an immutable `Exchanges` from PeeringDB `ix`, `ixlan`, `ixpfx` and `netixlan` rows. `at(ip)` is the exchange whose peering LAN holds the address (longest prefix), `port_asn(ip)` the ASN PeeringDB lists for exactly that address, `members(ix)` the ASNs with a port, `of_asn(asn)` and `names_of_asn(asn)` the exchanges of a network (the latter is what `annotate_shared_ixs` wants). A prefix whose `ixlan` is unknown is skipped, never guessed.
-- `pewpath.datasets.from_cloud_ranges(provider, payload)`: a `pewpath.cloud.CloudRanges` from a published list: `provider` is `"aws"`, `"gcp"`, `"oracle"` (parsed JSON) or `"digitalocean"`, `"linode"` (RFC 8805 geofeed text). `lookup(ip)` returns provider, service, region, `cdn`, `place` and `prefix` for the longest matching prefix, or `None`. CDN ranges have no place.
-- `pewpath.datasets.Bundle(facilities=None, exchanges=None, cloud=())`: the datasets `describe_ip(data=...)` can use; `cloud` is one `CloudRanges` or a tuple.
-- `pewpath.datasets.from_cidr_list(kind, name, lines, level=None, fetched_at=None, max_entries=1_000_000)`: an `iplist.AddressList` from published text (bare IPs or CIDRs, v4 and v6, `#` and `;` comments). `kind` is `"tor-exit"`, `"tor-relay"`, `"vpn"`, `"proxy"` or `"blocklist"` (give `level`, 1 = fewest false positives). More than `max_entries` ranges raises `ValueError` rather than keeping part of a list. Ranges are merged and stored compactly, and a lookup is a binary search.
-- `from_tor_exit_list(lines, fetched_at=None)`, `from_onionoo(relays_json, fetched_at=None)` (all running relays' OR addresses, `tor-relay`) and `from_mullvad_relays(relays_json, fetched_at=None)` (`vpn`, "Mullvad") build lists from the Tor Project bulk exit list, Onionoo `details` output and Mullvad's public relay list.
-- `datasets.Reputation(lists).at(ip)` and `datasets.Anonymizers(lists).at(ip)` return the matching lists, most severe first (blocklists by level; anonymizers as exit, relay, vpn, proxy). Being listed is not proof of anything: blocklists have false positives, shared addresses and stale entries.
-- `datasets.networks_from_peeringdb(net_rows)`: `Networks.get(asn)` gives PeeringDB's self-declared `info_type` (Cable/DSL/ISP, Content, NSP, Enterprise, Educational/Research, ...).
-- `Bundle(..., lists=(), networks=None)` carries lists and networks to `describe_ip`. `fetched_at` on a list plus `now=` on `describe_ip` puts "fetched 2h ago" in a fact's `how`. Expiry is yours: drop a list that is too old before building the bundle.
-- `Hints` also carries `provider_kinds` (provider name to `hosting`, `transit` or `vpn`), `mobile_asns` and `mobile_names` (mobile carriers), and `ptr` (reverse-DNS patterns for `residential`, `mobile` and `octets`), all from `hints.json` and extendable.
-- `Hints` also carries a `provider` section of `hints.json`: `provider_asns` (origin ASN to provider name; sibling ASNs of one company share a name), `provider_clouds`, and regex rules for reverse DNS (`provider_hosts`) and the registry AS name (`provider_names`). Extra hint files can add to all of them.
+- `pewpath.geohint.contradicts(geo, place, km=500)`: true when a GeoIP fix and a place are more than `km` apart. `refine_hop_geo` uses 150.
 
 ## State and side effects
 
@@ -41,8 +172,6 @@
 - A `Hints` is read-only once built, so two never affect each other and results don't depend on call order.
 - The only things a call changes are the hop dicts you pass in.
 - The only files read are the hints JSON files.
-
-What data each function wants, and how to keep it fresh: [Keeping data current](keeping-data-current.md).
 
 ## Versioning
 
