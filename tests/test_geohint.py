@@ -21,9 +21,9 @@ class HostnameTest(unittest.TestCase):
 
     def test_bare_codes_need_country(self):
         # "chi-bb2" alone is too weak; with a matching country it's accepted
-        self.assertIsNone(self.city("chi-bb2-link.ip.twelve99.net"))
-        self.assertEqual(self.city("chi-bb2-link.ip.twelve99.net", "US"), "Chicago")
-        self.assertIsNone(self.city("chi-bb2-link.ip.twelve99.net", "SE"))
+        self.assertIsNone(self.city("chi-bb2-link.ip.example.net"))
+        self.assertEqual(self.city("chi-bb2-link.ip.example.net", "US"), "Chicago")
+        self.assertIsNone(self.city("chi-bb2-link.ip.example.net", "SE"))
         # Akamai's "icn" is a network name, not Seoul; the numbered "for01" wins
         self.assertEqual(self.city("ae5.r01.for01.icn.netarch.akamai.com"), "Fortaleza")
         # numbered short city codes are site codes and stand alone (Hurricane Electric's Toronto)
