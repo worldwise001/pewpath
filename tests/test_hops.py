@@ -92,6 +92,11 @@ class ImpossibleGeoTest(unittest.TestCase):
         self.assertIsNone(hops[2]["geo"])
         self.assertEqual(hops[2]["geo_rejected"]["city"], "Jakarta")
 
+    def test_a_two_hop_tie_unplaces_the_slower_reply(self):
+        hops = [hop(1, rtt=22.0, geo=dict(self.JKT)), hop(2, rtt=7.0, geo=dict(self.TOR))]
+        pewpath.drop_impossible_geo(hops)
+        self.assertEqual([h.get("geo_src") for h in hops], ["rtt", None])
+
     def test_a_plausible_path_is_untouched(self):
         hops = [hop(1, rtt=1.0, geo=dict(self.TOR)), hop(2, rtt=15.0, geo=dict(self.CHI)), hop(3, rtt=180.0, geo=dict(self.JKT))]
         self.assertEqual(pewpath.drop_impossible_geo([dict(h) for h in hops]), hops)
