@@ -142,7 +142,7 @@ def _said(via, g, conf):
         return "network's only site (hints)"
     if via == "geoip":
         radius = f" ±{g['radius']} km" if g.get("radius") else ""
-        backed = {"high": ", name agrees", "medium": ", databases agree"}.get(conf, "")
+        backed = {"high": ", matches name", "medium": ", matches other databases"}.get(conf, "")
         return f"GeoIP: {where}{radius}{backed}"
     if via == "unplaced":
         return f"country only ({g['cc']})" if g.get("cc") else "no location data"

@@ -89,7 +89,7 @@ class WordingTest(unittest.TestCase):
 
     def test_the_first_line_says_what_placed_it(self):
         self.assertEqual(self.how(geo=PARIS, asn=64500), ["GeoIP: Paris ±20 km"])
-        self.assertEqual(self.how(geo=PARIS, name="ae1.par1.example.net"), ["GeoIP: Paris ±20 km, name agrees"])
+        self.assertEqual(self.how(geo=PARIS, name="ae1.par1.example.net"), ["GeoIP: Paris ±20 km, matches name"])
         self.assertEqual(self.how(geo=US, asn=64500), ["country only (US)"])
         self.assertEqual(self.how(), ["no location data"])
         self.assertEqual(self.how(geo=PARIS, asn=64500, rtt=2.0, home=TORONTO), ["GeoIP: Paris ±20 km", "2 ms ping rules out GeoIP"])
