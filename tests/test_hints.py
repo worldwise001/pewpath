@@ -38,7 +38,10 @@ class HintsTest(unittest.TestCase):
                            ("lcyyzn-in-f139.1e100.net", "Toronto"), ("ncyulj-in-f109.1e100.net", "Montreal"),
                            ("lga34s32-in-f14.1e100.net", "New York"), ("lb.fra.tailscale.com", "Frankfurt"),
                            ("toro-b5-link.ip.twelve99.net", "Toronto"), ("ewr-bb2-link.ip.twelve99.net", "Newark"),
-                           ("ldn-bb2-link.ip.twelve99.net", "London")):
+                           ("ldn-bb2-link.ip.twelve99.net", "London"),
+                           ("core11.nbg1.hetzner.com", "Nuremberg"), ("spine2.cloud1.ash.hetzner.com", "Ashburn"),
+                           ("core5.hel1.hetzner.com", "Helsinki"),
+                           ("vl211.chi-cs1-core-1.cdn77.com", "Chicago"), ("vl221.chi-cs1-dist-2.cdn77.com", "Chicago")):
             self.assertEqual(geohint.from_hostname(name)[0]["city"], city)
         self.assertIsNone(geohint.from_hostname("17-253-144-10-ntp.aaplimg.com")[0])   # an address, not a site
         edge = pewpath.place({"asn": 714, "name": "usnyc3-ntp-004.aaplimg.com"})   # an edge network, placed by its name

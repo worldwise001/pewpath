@@ -64,6 +64,16 @@
       "iata": 1
     },
     {
+      "note": "Hetzner router names carry the datacenter park: core11.nbg1.hetzner.com, spine2.cloud1.ash.hetzner.com",
+      "pattern": "\\.(nbg|hel|ash)\\d*\\.hetzner\\.com$",
+      "map": {"nbg": "Nuremberg", "hel": "Helsinki", "ash": "Ashburn"}
+    },
+    {
+      "note": "CDN77 PoP routers: <airport>-cs<n>-core-<n>.cdn77.com (chi-cs1-core-1)",
+      "pattern": "(?:^|\\.)([a-z]{3})-cs\\d+-[a-z]+-\\d+\\.cdn77\\.com$",
+      "iata": 1
+    },
+    {
       "note": "Tailscale load balancers: lb.<airport>.tailscale.com (lb.fra = Frankfurt)",
       "pattern": "^lb\\.([a-z]{3})\\.tailscale\\.com$",
       "iata": 1
