@@ -52,9 +52,6 @@ class RouterNameBeatsRegisteredAddressTest(unittest.TestCase):
         g = hop_geo(FORT_LAUDERDALE, 6939, "hundredgige0-0-0-7.core3.tor2.he.net")
         self.assertEqual((g["city"], g["cc"]), ("Toronto", "CA"))
 
-    # Open: a hop that carries geo_src="geoip" from an earlier pass is not looked at again here; the caller has to
-    # clear the mark first. A placement function that returns a new value from the evidence has no such state.
-    @unittest.expectedFailure
     def test_a_saved_hop_that_was_already_marked_geoip_is_placed_again(self):
         g = hop_geo(FORT_LAUDERDALE, 6939, "hundredgige0-0-0-7.core3.tor2.he.net", geo_src="geoip")
         self.assertEqual(g["city"], "Toronto")
@@ -122,13 +119,9 @@ class KansasGuessTest(unittest.TestCase):
 class NullIslandTest(unittest.TestCase):
     """0,0 is a database's "no answer", not a place in the Gulf of Guinea."""
 
-    # Open: both fail today. Only Kansas City and the US centroid are treated as a database's shrug, and only for
-    # big providers; 0,0 with a small radius passes as a precise fix.
-    @unittest.expectedFailure
     def test_a_host_is_never_drawn_at_0_0(self):
         self.assertIsNone(host_at(NULL_ISLAND, OTHER))
 
-    @unittest.expectedFailure
     def test_a_router_is_never_drawn_at_0_0(self):
         self.assertIsNone(pewpath.placed_path([dict(ttl=1, ip="192.0.2.1", asn=OTHER, rtt=9.0, geo=dict(NULL_ISLAND))]))
 

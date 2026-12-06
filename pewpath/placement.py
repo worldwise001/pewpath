@@ -59,7 +59,9 @@ def place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, 
     placed_by = bool(g.get("loc_src")) and g["loc_src"] not in WEAK_SRC   # cloud, hint, hostname, asn, registry
     big = asn in h.own_datacenter_asns or asn in h.provider_asns
     kansas = bool(big and not placed_by and geohint.is_kansas_guess(g))   # a big provider's block GeoIP shrugged onto Kansas City
-    vague = not anycast and not g.get("cdn") and not placed_by and (g.get("lat") is None or (g.get("radius") or 0) >= VAGUE_RADIUS_KM or kansas)
+    null = not placed_by and geohint.is_null_island(g)   # 0,0 is a database's "no answer", for any network
+    vague = (not anycast and not g.get("cdn") and not placed_by
+             and (g.get("lat") is None or (g.get("radius") or 0) >= VAGUE_RADIUS_KM or kansas or null))
     prov = g["anycast"] if isinstance(g.get("anycast"), str) else g.get("cdn") or pop_asn.get(asn)
     pop = pops.get(prov) if prov else None
     pop = pop if pop and pop.get("lat") is not None else None

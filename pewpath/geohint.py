@@ -241,6 +241,11 @@ def is_kansas_guess(geo):
     return any(distance_km(geo["lat"], geo["lon"], la, lo) <= km for la, lo, km in KANSAS_SPOTS)
 
 
+def is_null_island(geo):
+    """True when a GeoIP fix is 0,0 (within half a degree): a database's "no answer", for any network."""
+    return bool(geo) and geo.get("lat") is not None and abs(geo["lat"]) < 0.5 and abs(geo.get("lon") or 0) < 0.5
+
+
 def is_coarse(geo):
     """True when GeoIP only knows the country (or nothing)."""
     return not geo or geo.get("lat") is None or (geo.get("radius") or 0) >= 500 or not geo.get("city")

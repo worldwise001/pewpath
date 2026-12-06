@@ -67,8 +67,11 @@ def refine_hop_geo(hop, hints=None):
 
 def _drop_kansas(hop, hints):
     """A big provider's router GeoIP-placed on Kansas City or the US centroid is a database's shrug: unplace it.
-    A name, an exchange, a cloud range or a hint that chose the place is kept."""
+    So is any router GeoIP-placed at 0,0. A name, an exchange, a cloud range or a hint that chose the place is kept."""
     g = hop.get("geo") or {}
+    if geohint.is_null_island(g) and hop.get("geo_src") in (None, "geoip") and g.get("loc_src") not in TRUSTED_SRC:
+        hop["geo_rejected"], hop["geo"], hop["geo_src"] = g, None, "null"   # 0,0 is no answer, whoever owns the address
+        return
     h = hints or _hints.default()
     big = hop.get("asn") in h.own_datacenter_asns or hop.get("asn") in h.provider_asns
     if not (big and hop.get("geo_src") in (None, "geoip") and g.get("loc_src") not in TRUSTED_SRC and geohint.is_kansas_guess(g)):
@@ -81,6 +84,8 @@ def _drop_kansas(hop, hints):
 def _refine(hop, hints):
     g = hop.get("geo") or {}
     ix = hop.get("ix")
+    if hop.get("geo_src") == "geoip":
+        del hop["geo_src"]   # an earlier pass found no rule: look again (the name or the hints may say more now)
     if ix and not hop.get("geo_src") and (geohint.is_coarse(g) or g.get("anycast")):
         # an address on an exchange's peering LAN is a router port at the exchange, wherever its owner is registered
         place = geohint.city_lookup(ix.get("city"), ix.get("country"))
