@@ -43,6 +43,7 @@ class LadderTest(unittest.TestCase):
     def test_a_name_places_a_host_as_it_places_a_router(self):
         v = value(geo=LAUDERDALE, asn=6939, name=HE_NAME)
         self.assertEqual((v["via"], v["city"], v["cc"]), ("name", "Toronto", "CA"))
+        self.assertTrue(v["rule"].startswith("hint"))
         self.assertEqual(pewpath.place(dict(geo=LAUDERDALE, name=HE_NAME))["confidence"], "high")
 
     def test_an_exchange_places_the_address_at_the_exchange(self):

@@ -37,6 +37,7 @@ value keys:
   coarse     a guess: unplaced, or placed only by registry address
   approx     [lon, lat] of the vague or rejected point, for a caller that shows unplaced addresses on request
   rejected   the geo record that was not used, when one was thrown out
+  rule       the name rule that matched when via is "name" ("IATA code", "CLLI code", "hint: ..."), else None
 """
 import copy
 
@@ -57,7 +58,7 @@ def place(evidence, hints=None):
 def _fact(via, at, conf, how, **more):
     v = {"via": via, "at": at, "city": None, "cc": None, "pop": None, "anycast": False, "edge": False,
          "unplaced": at is None and via == "unplaced", "ping_bad": False, "coarse": via == "unplaced",
-         "approx": None, "rejected": None}
+         "approx": None, "rejected": None, "rule": None}
     v.update(more)
     return {"value": v, "confidence": conf, "how": how}
 
@@ -77,7 +78,7 @@ def _place(e, h):
         said = (f"on the peering LAN of {(e.get('ix') or {}).get('name') or 'an exchange'}" if via == "ix"
                 else f"its name says {g.get('city')} ({src})")
         if not (home and placement.ping_rules_out(home, at, rtt, g.get("radius"))):
-            return _fact(via, at, "high", [said], city=g.get("city"), cc=g.get("cc")), hop
+            return _fact(via, at, "high", [said], city=g.get("city"), cc=g.get("cc"), rule=src if via == "name" else None), hop
         how = [said, f"round trip of {rtt:g} ms from home rules that out"]
         if route:
             return _fact("traceroute", list(route), "low", how + ["placed at the best hop before it on our own traceroute"],
