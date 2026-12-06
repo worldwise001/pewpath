@@ -142,6 +142,12 @@ class NetworkTypeTest(unittest.TestCase):
         self.assertEqual((f["value"], f["confidence"], f["detail"]), ("residential", "low", "residential or business access"))
         self.assertIn("both home and business", " ".join(f["how"]))
 
+    def test_tailscale_relays_are_hosted_servers_whatever_the_host_network_says(self):
+        # PeeringDB lists a hosting network as Cable/DSL/ISP; the name says whose server this is
+        f = self.nt(asn=64500, name="derp1i.tailscale.com")
+        self.assertEqual((f["value"], f["detail"]), ("datacenter", "hosting"))
+        self.assertIn("Tailscale", " ".join(f["how"]))
+
     def test_ptr_raises_to_medium(self):
         for name in ("dyn-12.pool.example.net", "cust-5.dsl.example.net", "adsl-1.example.net", "dhcp-9.example.net"):
             f = self.nt(asn=64500, name=name)
