@@ -15,7 +15,8 @@ Router names usually say where the router is (`ae1.fra1.example.net` is probably
 ## Install
 
 ```sh
-pip install pewpath
+uv add pewpath        # in a uv project
+pip install pewpath   # or with pip
 ```
 
 Requires Python 3.10 or later.
