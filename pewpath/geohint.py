@@ -1,7 +1,7 @@
 """Location hints for IPs that GeoIP can't place precisely (stdlib only).
 
 Router and server hostnames usually carry a location: IATA airport codes (lax1, fra3,
-ord-2), CLLI city codes used by North American carriers (sttlwa01, chcgil, nycmny), or
+ord-2) and, for US and Canadian airports, ICAO codes (kord, cyyz), CLLI city codes used by North American carriers (sttlwa01, chcgil, nycmny), or
 a plain city name (toronto, frankfurt). This module turns a reverse-DNS name into a
 city with coordinates, and checks the guess against the country we already believe the
 IP is in, so short codes inside ordinary words don't send packets to the wrong place.

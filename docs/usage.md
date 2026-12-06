@@ -20,7 +20,7 @@ When a hostname rule matches, as it does here, `how` is `hint: ` followed by the
 
 `from_hostname` recognises:
 
-- airport codes (`fra1`, `lax1`)
+- airport codes (`fra1`, `lax1`), and for US and Canadian airports four-letter ICAO codes (`kord`, `cyyz`), which count only when the GeoIP country agrees
 - CLLI codes, the city codes North American carriers use (`sttlwa01`)
 - city names (`frankfurt`)
 - vendor naming schemes listed in the packaged `hints.json` (Hurricane Electric, AWS, Tailscale, Apple)
@@ -76,7 +76,7 @@ Every key is optional.
 | --- | --- |
 | `place` | The placement fact: `{value, confidence, how}` (see [Place one address](#place-one-address)). |
 | `geo` | The placement, replaced when a name or exchange gave a better one, or `None` when pewpath rejected it. |
-| `geo_src` | What chose the place: `"geoip"`, `"IATA code"`, `"CLLI code"`, `"hint: ..."` or `"ix"`. When pewpath rejected the place instead: `"rtt"` (round-trip times rule it out), `"kansas"` (a big provider's router on GeoIP's Kansas City or mid-US default) or `"null"` (GeoIP answered 0,0). |
+| `geo_src` | What chose the place: `"geoip"`, `"IATA code"`, `"ICAO code"`, `"CLLI code"`, `"hint: ..."` or `"ix"`. When pewpath rejected the place instead: `"rtt"` (round-trip times rule it out), `"kansas"` (a big provider's router on GeoIP's Kansas City or mid-US default) or `"null"` (GeoIP answered 0,0). |
 | `geo_conf` | How far to trust the place: `"high"`, `"medium"` or `"low"` (next section). |
 | `geo_rejected` | The old `geo` of a hop whose place pewpath rejected. |
 
