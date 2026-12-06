@@ -166,6 +166,20 @@ IATA, CLLI, WORDS, BY_CITY, ICAO = (MappingProxyType(d) for d in (_iata_d, _clli
 
 TOKEN = re.compile(r"[a-z]+")
 
+# device-role letters routers glue onto a city: "ashburnbk" (border/backbone), "chicagocr", "londonbb"
+ROLES = frozenset("bk bb bx br cr er ar gw sw pe ce rt rtr sr ir dr fw lb core edge".split())
+
+
+def _glued_city(tok):
+    """The place for "<city><role>" or "<role><city>" in one letter run, or None. The city must be a whole
+    gazetteer name of five+ letters and the rest a known device role, so ordinary words do not match."""
+    for w, p in WORDS.items():
+        if len(w) >= 5 and len(tok) > len(w):
+            rest = tok[len(w):] if tok.startswith(w) else tok[:-len(w)] if tok.endswith(w) else None
+            if rest in ROLES:
+                return p
+    return None
+
 
 def from_hostname(name, expect_cc=None, hints=None):
     """Best (place, how) for a router/server hostname, or (None, None).
@@ -196,6 +210,9 @@ def from_hostname(name, expect_cc=None, hints=None):
                     cands.append((3, WORDS[tok], "hostname"))
                 if len(tok) >= 6 and tok[:6] in CLLI:
                     cands.append((3, CLLI[tok[:6]], "CLLI code"))
+                glued = _glued_city(tok) if tok not in WORDS else None
+                if glued:
+                    cands.append((2, glued, "hostname"))
                 if tok in WORDS and len(tok) < 4:
                     # numbered ("tor1", Hurricane Electric's Toronto) is a site code; bare ("tor") is just a word
                     cands.append((2 if raw != tok else 1, WORDS[tok], "hostname"))

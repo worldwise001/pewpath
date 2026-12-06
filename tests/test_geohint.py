@@ -20,6 +20,13 @@ class HostnameTest(unittest.TestCase):
         self.assertEqual(from_hostname("akamai_bx08-toroonxnzb9.net.bell.ca")[1], "CLLI code")
         self.assertEqual(self.city("if-bundle-8-2.qcore2.av2-amsterdam.as6453.net"), "Amsterdam")
 
+    def test_city_glued_to_a_device_role(self):
+        self.assertEqual(self.city("pccw_bx1-ashburnbk"), "Ashburn")
+        self.assertEqual(self.city("core1.londonbb.example.net"), "London")
+        self.assertEqual(self.city("cr1-chicagoer.example.net"), "Chicago")
+        self.assertIsNone(self.city("parisian.example.net"))     # not a city plus a role
+        self.assertIsNone(self.city("dallasx.example.net"))
+
     def test_bare_codes_need_country(self):
         # "chi-bb2" alone is too weak; with a matching country it's accepted
         self.assertIsNone(self.city("chi-bb2-link.ip.example.net"))
