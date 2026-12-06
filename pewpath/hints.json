@@ -41,10 +41,30 @@
       "city": "Ashburn", "cc": "US"
     },
     {
-      "note": "Hurricane Electric router names use their own site codes: core1.ash1.he.net, core2.fmt2.he.net",
-      "pattern": "\\.(ash|fmt)\\d+\\.he\\.net$",
-      "map": {"ash": "Ashburn", "fmt": "Fremont"}
+    "note": "Hurricane Electric router names use their own site codes: core1.ash1.he.net, core2.fmt2.he.net, core1.tor1.he.net",
+    "pattern": "\\.(ash|fmt|tor|chi|sjc|lax|nyc|sea|dal|den|mia|atl|lon|ams|fra|par|sin|hkg|tyo)\\d+\\.he\\.net$",
+    "map": {
+      "ash": "Ashburn",
+      "fmt": "Fremont",
+      "tor": "Toronto",
+      "chi": "Chicago",
+      "sjc": "San Jose",
+      "lax": "Los Angeles",
+      "nyc": "New York",
+      "sea": "Seattle",
+      "dal": "Dallas",
+      "den": "Denver",
+      "mia": "Miami",
+      "atl": "Atlanta",
+      "lon": "London",
+      "ams": "Amsterdam",
+      "fra": "Frankfurt",
+      "par": "Paris",
+      "sin": "Singapore",
+      "hkg": "Hong Kong",
+      "tyo": "Tokyo"
     }
+  }
   ],
   "prefix": {},
   "provider": {
