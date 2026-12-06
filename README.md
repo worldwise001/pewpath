@@ -5,9 +5,9 @@
 [![PyPI](https://img.shields.io/pypi/v/pewpath)](https://pypi.org/project/pewpath/)
 [![License: MIT](https://img.shields.io/github/license/worldwise001/pewpath)](https://github.com/worldwise001/pewpath/blob/main/LICENSE)
 
-Infer where a traceroute path goes, from the router hostnames along it. pewpath is pure Python, uses only the standard library and never touches the network.
+Say where an IP address or a traceroute hop is, how sure that is, and what the address probably is. pewpath is pure Python, uses only the standard library and never touches the network.
 
-Router names usually say where the router is: `ae1.fra1.example.net` is probably in Frankfurt. pewpath reads those names, places hops that GeoIP knows only to the country, and turns the placed hops into points you can draw on a map. It treats GeoIP of a router as a weak hint, so every placed hop carries a confidence level (`geo_conf`).
+Router names usually say where the router is: `ae1.fra1.example.net` is probably in Frankfurt. pewpath reads those names, places addresses and hops that GeoIP knows only to the country, and turns the placed hops of a trace into points you can draw on a map. It treats GeoIP of a router as a weak hint, so every placed hop carries a confidence level (`geo_conf`).
 
 > [!WARNING]
 > **Experimental, and written almost entirely by an AI (Claude) under human direction.** It has unit tests, but no human has reviewed it carefully. Its answers are inferences from hostnames and hints, not ground truth, so treat every placement as a guess. Read the code before you rely on it for anything you care about.
@@ -30,6 +30,15 @@ import pewpath
 
 place, how = pewpath.from_hostname("core2.fmt2.he.net")
 print(place)   # {'city': 'Fremont', 'cc': 'US', 'lat': 37.55, 'lon': -121.99}
+```
+
+Place one address. Pass whatever you know about it; `place` returns one fact with a confidence and the evidence:
+
+```python
+import pewpath
+
+fact = pewpath.place({"asn": 64501, "name": "ae1.fra1.example.net"})
+print(fact["value"]["city"], fact["confidence"])   # Frankfurt high
 ```
 
 Place a whole trace. You run the traceroute and the GeoIP lookup, then pass the hops in as dicts:

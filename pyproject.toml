@@ -1,7 +1,7 @@
 [project]
 name = "pewpath"
 dynamic = ["version"]
-description = "Infer where a traceroute path goes from its router hostnames. Pure Python, no dependencies, no network."
+description = "Say where an IP address or traceroute hop is, how sure that is, and what the address is. Pure Python, no dependencies, no network."
 readme = "README.md"
 license = "MIT"
 keywords = ["traceroute", "geolocation", "geoip", "hostname", "asn", "bgp", "peering", "ixp", "network"]
