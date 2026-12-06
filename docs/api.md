@@ -59,7 +59,7 @@ It returns one fact, `{value, confidence, how}`. `confidence` is `"high"` when a
 
 A host of a network marked `own_datacenter` in the [hints](hints-format.md#asn) answers from inside that network's datacenters, so the placed hop is only the nearest one before it. `place_host` still uses it, at low confidence, and `how` says so.
 
-**Kansas guesses.** GeoIP databases drop a block they cannot place on Kansas City or the middle of the US. For a big provider (an `own_datacenter` network or one in the provider ASN table), `place_host` treats such a fix as vague. The hop functions do the same: `set_geo_conf` and `placed_path` unplace such a router, keep the old fix as `geo_rejected` and set `geo_src` to `"kansas"`. A fix that a name, an exchange, a cloud range or a hint chose is kept.
+**Kansas guesses.** GeoIP databases drop a block they cannot place on Kansas City or the middle of the US. For a big provider (an `own_datacenter` network or one in the provider ASN table), `place_host` treats such a fix as vague. The hop functions do the same: `set_geo_conf`, `refine_hop_geo` and `placed_path` unplace such a router, keep the old fix as `geo_rejected` and set `geo_src` to `"kansas"`. A fix that a name, an exchange, a cloud range or a hint chose is kept.
 
 `ping_rules_out(home, ll, rtt, radius=0, slack=100)` is the check behind `ping_bad`. It is true when a round trip from `home` is too short to reach `ll` at light-in-fibre speed. `home` and `ll` are `[lon, lat]`, `rtt` is in milliseconds, `radius` is the error radius of `ll` in km and `slack` is extra km allowed on top.
 
