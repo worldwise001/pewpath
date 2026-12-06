@@ -1,6 +1,5 @@
 import unittest
 
-import pewpath
 from pewpath import placement
 
 POPS = {"cloudflare": {"lat": 43.7, "lon": -79.4, "city": "Toronto"}}

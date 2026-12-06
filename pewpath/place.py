@@ -42,10 +42,9 @@ value keys:
 """
 import copy
 
-from . import geohint
+from . import geohint, placement
 from . import hints as _hints
 from . import hops as _hops
-from . import placement
 
 _NOT_CHOSEN = (None, "geoip", "kansas", "null", "rtt")
 _SHRUG = {"kansas": "GeoIP default (Kansas / mid-US) ignored", "null": "GeoIP 0,0 ignored"}
