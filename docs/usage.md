@@ -1,0 +1,62 @@
+# Usage guide
+
+## Look up one hostname
+
+`from_hostname` reads a router name and returns a place and the rule that matched. If the name gives nothing away, both are `None`.
+
+```python
+import pewpath
+
+place, how = pewpath.from_hostname("core2.fmt2.he.net")
+print(place)   # {'city': 'Fremont', 'cc': 'US', 'lat': 37.55, 'lon': -121.99}
+print(how)     # hint: Hurricane Electric router names use their own site codes: ...
+```
+
+It recognises:
+
+- airport codes (`fra1`, `lax1`)
+- CLLI codes, the city codes North American carriers use (`sttlwa01`)
+- city names (`frankfurt`)
+- vendor naming schemes listed in the packaged `hints.json` (Hurricane Electric, AWS, Tailscale, Apple)
+
+## Place a whole trace
+
+A trace is a list of hop dicts. Each hop can carry `ttl`, `ip`, `name`, `asn`, and an optional `geo` dict from your GeoIP lookup (`lat`, `lon`, `radius`, `cc`).
+
+```python
+hops = [
+    {"ttl": 1, "ip": "192.0.2.1", "name": "gw.example.net", "asn": 64500},
+    {"ttl": 2, "ip": "198.51.100.1", "name": "ae1.fra1.example.net", "asn": 64501,
+     "geo": {"lat": 51.0, "lon": 9.0, "radius": 1000, "cc": "DE"}},
+    {"ttl": 3, "ip": "203.0.113.1", "name": "", "asn": 64501},
+]
+
+result = pewpath.placed_path(hops)
+print(result["path"])   # [[8.68, 50.11]]
+```
+
+Hop 2 came in with a country-level GeoIP fix. Its name contains `fra1`, so it is placed in Frankfurt. The other two hops have nothing to go on and are left out.
+
+The result has three keys:
+
+- `path`: one `[lon, lat]` point per place, in order. Consecutive hops in the same place share a point.
+- `hops`: for each point, the hops located there.
+- `tail`: how many hops follow the last placed one. A small number means the target is close to that point.
+
+`placed_path` returns `None` when no hop can be placed. It also writes what it found back into your hop dicts, as `geo` and `geo_src`. To do that for one hop without building a path, call `pewpath.refine_hop_geo(hop)`.
+
+## Guess the exchange between two networks
+
+`annotate_shared_ixs` looks at each point where the path crosses from one network (ASN) to another. If no hop there is already marked as being on an exchange (an `ix` key), it sets `ix_guess` on the first hop of the new network to the exchanges both networks belong to.
+
+pewpath ships no exchange data. You pass a function that returns the set of exchange names for an ASN:
+
+```python
+def ix_names(asn):
+    return {"Example-IX"} if asn in (64500, 64501) else set()
+
+pewpath.annotate_shared_ixs(hops, ix_names)
+print(hops[1]["ix_guess"])   # ['Example-IX']
+```
+
+This is a hint only. The two networks may peer privately or at another exchange.

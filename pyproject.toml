@@ -1,11 +1,13 @@
 [project]
 name = "pewpath"
 dynamic = ["version"]
-description = "Infer where a traceroute path goes from router hostnames, hints and exchange data (stdlib only, no I/O)"
+description = "Infer where a traceroute path goes from its router hostnames. Pure Python, no dependencies, no network."
 readme = "README.md"
 license = "MIT"
-keywords = ["traceroute", "geolocation", "peering", "ixp", "network"]
+keywords = ["traceroute", "geolocation", "geoip", "hostname", "asn", "bgp", "peering", "ixp", "network"]
 classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
@@ -19,6 +21,7 @@ requires-python = ">=3.10"
 dependencies = []  # stdlib only
 
 [project.urls]
+Documentation = "https://github.com/worldwise001/pewpath/blob/main/docs/usage.md"
 Homepage = "https://github.com/worldwise001/pewpath"
 Source = "https://github.com/worldwise001/pewpath"
 Issues = "https://github.com/worldwise001/pewpath/issues"
