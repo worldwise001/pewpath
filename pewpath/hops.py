@@ -78,8 +78,10 @@ def _drop_kansas(hop, hints):
     big = hop.get("asn") in h.own_datacenter_asns or hop.get("asn") in h.provider_asns
     if not (big and hop.get("geo_src") in (None, "geoip") and g.get("loc_src") not in TRUSTED_SRC and geohint.is_kansas_guess(g)):
         return
-    place = geohint.from_hostname(hop["name"], hints=hints)[0] if hop.get("name") else None
-    if not (place and not geohint.contradicts(g, place, NAME_OVERRIDE_KM)):   # the router's own name agreeing keeps it
+    place, how = geohint.from_hostname(hop["name"], hints=hints) if hop.get("name") else (None, None)
+    if place and not geohint.contradicts(g, place, NAME_OVERRIDE_KM):   # the router's own name agreeing keeps it,
+        hop["geo"] = dict(g, loc_src="hostname", loc_how=how)           # and it is now a name's place, not a shrug
+    else:
         hop["geo_rejected"], hop["geo"], hop["geo_src"] = g, None, "kansas"
 
 

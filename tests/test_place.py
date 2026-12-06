@@ -165,6 +165,15 @@ class PathTest(unittest.TestCase):
         self.assertEqual(out["path"]["path"], [[-79.38, 43.65]])
         self.assertIsNone(out["hops"][1]["place"]["value"]["at"])
 
+    def test_a_big_providers_router_in_kansas_city_with_a_kansas_city_name_is_placed_by_the_name(self):
+        kc = {"lat": 39.10, "lon": -94.58, "radius": 50, "cc": "US", "city": "Kansas City"}
+        fact = pewpath.place({"geo": kc, "asn": 16509, "name": "be2.mci01.example.com"})
+        self.assertEqual((fact["value"]["via"], fact["value"]["city"], fact["confidence"]), ("hostname", "Kansas City", "high"))
+        hop = pewpath.place_path([{"ip": "198.51.100.1", "asn": 16509, "name": "be2.mci01.example.com", "geo": dict(kc)}])
+        self.assertEqual(hop["hops"][0]["place"]["value"]["via"], "hostname")
+        nameless = pewpath.place({"geo": kc, "asn": 16509})
+        self.assertTrue(nameless["value"]["unplaced"])
+
     def test_an_empty_or_unplaceable_trace_has_no_path(self):
         self.assertEqual(pewpath.place_path([]), {"hops": [], "path": None})
 

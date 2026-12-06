@@ -95,6 +95,7 @@ Returns what one address probably is, as a dict of facts. Each fact is `{value, 
 - `reputation`
 - `network_type`
 - `place`
+- `datacenter` (candidate facilities; none for an `own_datacenter` network)
 
 Arguments: [Describe an address](describe-ip.md). Evidence, confidence and `value` shape of each fact: [Facts from `describe_ip`](facts.md).
 
