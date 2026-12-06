@@ -165,7 +165,8 @@ class Hints:
             else:
                 p = _place(spec)
             if p:
-                return dict(p), "hint: " + spec.get("note", spec["pattern"])[:60]
+                note = spec.get("note") or spec["pattern"]
+                return dict(p), "hint: " + (note.split(":")[0] if ":" in note else note)[:80]   # "Apple edge: <country>..." names the rule
         return None, None
 
 
