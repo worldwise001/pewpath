@@ -175,7 +175,8 @@ def place_path(hops, home=None, hints=None):
         ev["home"] = home
         if c.get("geo_src"):   # a name or an exchange chose this place in an earlier run and the first record is gone
             fact = _fact("ix" if c["geo_src"] == "ix" else "name", [c["geo"]["lon"], c["geo"]["lat"]], "high",
-                         [f"placed earlier: {c['geo_src']}"], city=c["geo"].get("city"), cc=c["geo"].get("cc"))
+                         [f"IX: {(c.get('ix') or {}).get('name') or 'peering LAN'}" if c["geo_src"] == "ix"
+                          else f"name: {c['geo'].get('city') or '?'} ({c['geo_src']})"], city=c["geo"].get("city"), cc=c["geo"].get("cc"))
         else:
             fact, hop = _place(ev, h)
             for k in ("geo", "geo_src", "geo_conf", "geo_rejected"):
