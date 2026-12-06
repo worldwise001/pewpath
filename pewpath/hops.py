@@ -66,7 +66,8 @@ def drop_impossible_geo(hops, slack_km=100):
     Both replies went out from, and back to, the same source, so two hops can be at most
     (rtt_a + rtt_b) / 2 * 200 km apart. A pair further apart than that cannot both be where they are said
     to be (GeoIP puts a block registered in Jakarta in Jakarta, however close the router really is). The hop
-    in the most such pairs is the wrong one (on a tie, the slower reply): its `geo` moves to `geo_rejected`, `geo_src` becomes "rtt".
+    in the most such pairs is the wrong one (on a tie: a plain GeoIP fix before one chosen from a name, an
+    exchange or a hint, then the slower reply). Its `geo` moves to `geo_rejected` and `geo_src` becomes "rtt".
 
     Changes the hop dicts in place and returns them. Hops without a placement or an rtt, and country-level or anycast placements, are left alone."""
     live = [h for h in hops if (h.get("geo") or {}).get("lat") is not None and h.get("rtt")
@@ -80,7 +81,8 @@ def drop_impossible_geo(hops, slack_km=100):
                 if geohint.distance_km(ga["lat"], ga["lon"], gb["lat"], gb["lon"]) > limit:
                     bad[id(a)] += 1
                     bad[id(b)] += 1
-        worst = max(live, key=lambda h: (bad[id(h)], h["rtt"]), default=None)   # a tie: the slower reply loses
+        # on a tie a plain GeoIP fix goes before one a name, an exchange or a hint chose, and then the slower reply
+        worst = max(live, key=lambda h: (bad[id(h)], h.get("geo_src") in (None, "geoip"), h["rtt"]), default=None)
         if worst is None or not bad[id(worst)]:
             return hops
         worst["geo_rejected"], worst["geo"], worst["geo_src"] = worst["geo"], None, "rtt"

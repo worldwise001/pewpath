@@ -97,6 +97,12 @@ class ImpossibleGeoTest(unittest.TestCase):
         pewpath.drop_impossible_geo(hops)
         self.assertEqual([h.get("geo_src") for h in hops], ["rtt", None])
 
+    def test_a_tie_keeps_the_placement_a_name_chose(self):
+        # Columbus came from a router name, Jakarta from GeoIP alone, and the Jakarta reply is the faster one
+        hops = [hop(1, rtt=20.0, geo=dict(self.JKT), geo_src="geoip"), hop(2, rtt=87.0, geo=dict(self.CHI), geo_src="hostname")]
+        pewpath.drop_impossible_geo(hops)
+        self.assertEqual([h.get("geo_src") for h in hops], ["rtt", "hostname"])
+
     def test_country_centroids_and_anycast_claim_nothing(self):
         centroid = {"lat": 37.75, "lon": -97.8, "radius": 1000, "cc": "US"}
         hops = [hop(1, rtt=1.0, geo=dict(self.TOR)), hop(2, rtt=1.0, geo=centroid), hop(3, rtt=1.0, geo=dict(self.JKT, anycast=True))]
