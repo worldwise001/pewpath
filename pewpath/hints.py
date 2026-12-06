@@ -55,6 +55,7 @@ class Hints:
         """Make the contents read-only (tuples, frozensets, read-only mappings). Returns self."""
         if not self._frozen:
             self.edge_asns, self.anycast_asns = frozenset(self.edge_asns), frozenset(self.anycast_asns)
+            self.own_datacenter_asns = frozenset(self.own_datacenter_asns)
             self.asn_places = MappingProxyType(dict(self.asn_places))
             self.prefixes, self.rules = tuple(self.prefixes), tuple(self.rules)
             self.provider_asns = MappingProxyType(dict(self.provider_asns))
@@ -69,6 +70,7 @@ class Hints:
 
     def __init__(self):
         self.edge_asns, self.anycast_asns, self.asn_places = set(), set(), {}
+        self.own_datacenter_asns = set()   # networks big enough that their hosts sit in their own datacenters
         self.prefixes = []        # [(cidr, place, label)]: the caller builds its own lookup from these
         self.rules = []           # [(compiled, spec)]
         self.provider_asns, self.provider_clouds = {}, {}   # ASN -> provider name; cloud-range key -> provider name
@@ -107,6 +109,8 @@ class Hints:
                 self.edge_asns.add(n)
             elif kind == "anycast":
                 self.anycast_asns.add(n)
+            if spec.get("own_datacenter"):
+                self.own_datacenter_asns.add(n)
             p = _place(spec)
             if p:
                 self.asn_places[n] = p
