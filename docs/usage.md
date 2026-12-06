@@ -45,6 +45,8 @@ The result has three keys:
 
 `placed_path` returns `None` when no hop can be placed. It also writes what it found back into your hop dicts, as `geo` and `geo_src`. To do that for one hop without building a path, call `pewpath.refine_hop_geo(hop)`.
 
+Hops need an `rtt` (milliseconds) for the speed-of-light check. A hop whose placement the round-trip times rule out, such as a 22 ms reply placed in Jakarta when its neighbours are in Toronto, loses its `geo` (kept as `geo_rejected`, with `geo_src` set to `"rtt"`). `pewpath.drop_impossible_geo(hops)` does only that check.
+
 ## Guess the exchange between two networks
 
 `annotate_shared_ixs` looks at each point where the path crosses from one network (ASN) to another. If no hop there is already marked as being on an exchange (an `ix` key), it sets `ix_guess` on the first hop of the new network to the exchanges both networks belong to.

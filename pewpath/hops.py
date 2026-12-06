@@ -5,6 +5,7 @@ A hop is a dict as a caller stores it with a trace: ttl, ip, name, rtt, asn, geo
 
   refine_hop_geo       place a hop from its router name or the exchange it sits on, when GeoIP is only coarse
   annotate_shared_ixs  at an AS boundary, name the exchanges both networks are members of (a hint, not proof)
+  drop_impossible_geo  drop placements that the round-trip times rule out (a 22 ms hop is not in Jakarta)
   placed_path          the located hops of a trace as map points, and how many hops follow the last one
 """
 from . import geohint
@@ -56,6 +57,35 @@ def refine_hop_geo(hop, hints=None):
     return hop
 
 
+FIBER_KM_PER_MS = 200   # light in fibre, one way; the round trip never beats it, so this bound is safe
+
+
+def drop_impossible_geo(hops, slack_km=100):
+    """Unplace hops whose location the round-trip times rule out, with no knowledge of where the trace started.
+
+    Both replies went out from, and back to, the same source, so two hops can be at most
+    (rtt_a + rtt_b) / 2 * 200 km apart. A pair further apart than that cannot both be where they are said
+    to be (GeoIP puts a block registered in Jakarta in Jakarta, however close the router really is). The hop
+    in the most such pairs is the wrong one: its `geo` moves to `geo_rejected`, `geo_src` becomes "rtt".
+
+    Changes the hop dicts in place and returns them. Hops without a placement or an rtt are left alone."""
+    live = [h for h in hops if (h.get("geo") or {}).get("lat") is not None and h.get("rtt")]
+    while True:
+        bad = {id(h): 0 for h in live}
+        for i, a in enumerate(live):
+            for b in live[i + 1:]:
+                ga, gb = a["geo"], b["geo"]
+                limit = (a["rtt"] + b["rtt"]) * FIBER_KM_PER_MS / 2 + slack_km + (ga.get("radius") or 0) + (gb.get("radius") or 0)
+                if geohint.distance_km(ga["lat"], ga["lon"], gb["lat"], gb["lon"]) > limit:
+                    bad[id(a)] += 1
+                    bad[id(b)] += 1
+        worst = max(live, key=lambda h: bad[id(h)], default=None)
+        if worst is None or not bad[id(worst)]:
+            return hops
+        worst["geo_rejected"], worst["geo"], worst["geo_src"] = worst["geo"], None, "rtt"
+        live.remove(worst)
+
+
 def annotate_shared_ixs(hops, ix_names):
     """At each AS boundary with no hop on an IXP peering LAN between the two networks, set `ix_guess` to the
     exchanges both are members of. It is only a hint: the two may peer privately or at another exchange.
@@ -83,11 +113,14 @@ def placed_path(hops, hints=None):
 
     Country-level fixes are centroids, not router locations, so they are skipped. Hops in one place share a
     point. `tail` counts the hops after the last placed one: few means the target is close to that point.
-    Like refine_hop_geo it annotates the hop dicts it is given (geo, geo_src) and changes nothing else.
+    Like refine_hop_geo it annotates the hop dicts it is given (geo, geo_src) and changes nothing else; hops the
+    round-trip times rule out are dropped first (see drop_impossible_geo).
     """
     pts, info, last_placed = [], [], -1
-    for n, h in enumerate(hops):
+    for h in hops:
         refine_hop_geo(h, hints)  # traces saved before hints existed get them too
+    drop_impossible_geo(hops)
+    for n, h in enumerate(hops):
         g = h.get("geo") or {}
         if g.get("lat") is None or (g.get("radius") or 0) >= 500 or g.get("anycast"):
             continue

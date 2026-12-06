@@ -78,5 +78,35 @@ class HopPlacementTest(unittest.TestCase):
         self.assertIsNone(pewpath.placed_path([hop(1, geo=far)]))
 
 
+class ImpossibleGeoTest(unittest.TestCase):
+    TOR = {"lat": 43.65, "lon": -79.38, "radius": 20, "city": "Toronto", "cc": "CA"}
+    CHI = {"lat": 41.88, "lon": -87.63, "radius": 20, "city": "Chicago", "cc": "US"}
+    JKT = {"lat": -6.21, "lon": 106.84, "radius": 20, "city": "Jakarta", "cc": "ID"}
+
+    def test_a_hop_the_round_trip_times_rule_out_is_unplaced(self):
+        # a 22 ms reply cannot come from Jakarta when a 7 ms hop on the same path is in Toronto
+        hops = [hop(1, rtt=1.0, geo=dict(self.TOR)), hop(8, rtt=7.0, geo=dict(self.TOR)), hop(9, rtt=22.0, geo=dict(self.JKT)),
+                hop(10, rtt=24.0, geo=dict(self.CHI))]
+        pewpath.drop_impossible_geo(hops)
+        self.assertEqual([h.get("geo_src") for h in hops], [None, None, "rtt", None])
+        self.assertIsNone(hops[2]["geo"])
+        self.assertEqual(hops[2]["geo_rejected"]["city"], "Jakarta")
+
+    def test_a_plausible_path_is_untouched(self):
+        hops = [hop(1, rtt=1.0, geo=dict(self.TOR)), hop(2, rtt=15.0, geo=dict(self.CHI)), hop(3, rtt=180.0, geo=dict(self.JKT))]
+        self.assertEqual(pewpath.drop_impossible_geo([dict(h) for h in hops]), hops)
+
+    def test_hops_without_rtt_or_placement_are_left_alone(self):
+        hops = [hop(1, rtt=1.0, geo=dict(self.TOR)), hop(2, geo=dict(self.JKT)), hop(3, rtt=2.0), hop(4, rtt=0.0, geo=dict(self.JKT))]
+        pewpath.drop_impossible_geo(hops)
+        self.assertEqual([h.get("geo_src") for h in hops], [None] * 4)
+
+    def test_placed_path_skips_a_rejected_hop(self):
+        hops = [hop(1, rtt=1.0, geo=dict(self.TOR)), hop(2, rtt=7.0, geo=dict(self.TOR)), hop(3, rtt=22.0, geo=dict(self.JKT))]
+        pewpath.drop_impossible_geo(hops)
+        r = pewpath.placed_path(hops)
+        self.assertEqual([h["ttl"] for h in r["hops"][0]], [1, 2])
+
+
 if __name__ == "__main__":
     unittest.main()

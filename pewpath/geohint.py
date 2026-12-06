@@ -209,13 +209,18 @@ def city_lookup(city, cc=None):
     return None
 
 
+def distance_km(lat1, lon1, lat2, lon2):
+    """Great-circle distance in km."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    return 12742 * math.asin(math.sqrt(a))
+
+
 def contradicts(geo, place, km=500):
     """True when a GeoIP fix and a place from a name are further apart than `km`."""
     if not geo or geo.get("lat") is None:
         return False
-    p1, p2 = math.radians(geo["lat"]), math.radians(place["lat"])
-    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(place["lon"] - geo["lon"]) / 2) ** 2
-    return 12742 * math.asin(math.sqrt(a)) > km
+    return distance_km(geo["lat"], geo["lon"], place["lat"], place["lon"]) > km
 
 
 def is_coarse(geo):
