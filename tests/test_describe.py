@@ -130,7 +130,10 @@ class DescribeTest(unittest.TestCase):
         self.assertGreaterEqual(len(d["provider"]["how"]), 3)   # ranges, ASN and registry name all agree
         self.assertEqual(d["place"]["value"]["city"], "Frankfurt")
         self.assertEqual(d["place"]["confidence"], "high")
-        self.assertNotIn("datacenter", d)   # no facility guesses: they say nothing about where an address is
+        self.assertNotIn("datacenter", d)   # AWS runs its own buildings: no PeeringDB facility guess
+        rs = pewpath.describe_ip("192.0.2.200", asn=27357, rtt=2, origin=(50.1, 8.7), data=bundle(cloud=()))
+        self.assertEqual([c["name"] for c in rs["datacenter"]["value"]], ["Frankfurt DC", "Offenbach DC"])   # a hosting provider: nearest first
+        self.assertIn("not proof", rs["datacenter"]["how"][-1])
 
     def test_cdn_range_has_no_place(self):
         d = pewpath.describe_ip("203.0.113.9", asn=16509, data=bundle())
@@ -154,8 +157,13 @@ class DescribeTest(unittest.TestCase):
         d = pewpath.describe_ip("192.0.2.200", asn=27357, geo=geo, data=bundle(cloud=()))
         self.assertEqual(d["place"]["confidence"], "low")
         self.assertIn("hint", " ".join(d["place"]["how"]))
+        dc = d["datacenter"]
+        self.assertEqual(dc["confidence"], "low")   # weak hint: candidates, never a claim
+        self.assertEqual([c["name"] for c in dc["value"]], ["Frankfurt DC", "Offenbach DC"])
+        self.assertIn("weak", " ".join(dc["how"]))
         coarse = pewpath.describe_ip("192.0.2.200", asn=27357, geo={"lat": 51.0, "lon": 9.0, "radius": 1000, "cc": "DE"}, data=bundle(cloud=()))
         self.assertEqual(coarse["place"]["value"], {"cc": "DE"})
+        self.assertNotIn("datacenter", coarse)
 
     def test_name_beats_distant_geoip_and_rtt_unplaces(self):
         geo = {"lat": 39.0, "lon": -77.5, "radius": 20, "city": "Ashburn", "cc": "US"}
@@ -164,6 +172,36 @@ class DescribeTest(unittest.TestCase):
         d = pewpath.describe_ip("192.0.2.200", geo=geo, rtt=5, origin=(50.1, 8.7))   # 5 ms cannot reach Virginia
         self.assertNotIn("place", d)
 
+    def test_rtt_bound_filters_candidates(self):
+        far = pewpath.describe_ip("192.0.2.200", asn=27357, rtt=2, origin=(39.0, -77.5), data=bundle(cloud=()))
+        self.assertEqual([c["name"] for c in far["datacenter"]["value"]], ["Ashburn DC"])
+        self.assertNotIn("datacenter", pewpath.describe_ip("192.0.2.200", asn=27357, rtt=2, origin=(0.0, 0.0), data=bundle(cloud=())))
+        self.assertNotIn("datacenter", pewpath.describe_ip("192.0.2.200", asn=27357, rtt=2, data=bundle(cloud=())))   # no origin: no bound
+
+    def test_sibling_asns_pool_facilities(self):
+        d = pewpath.describe_ip("192.0.2.200", asn=19994, rtt=2, origin=(39.0, -77.5), data=bundle(cloud=()))
+        self.assertIn("AS19994", " ".join(d["datacenter"]["how"]))
+        self.assertIn("AS27357", " ".join(d["datacenter"]["how"]))
+
+    def test_hint_prefix_and_custom_hints(self):
+        h = hints.Hints()
+        h.merge({"prefix": {"192.0.2.0/24": {"city": "Toronto", "cc": "CA", "label": "my vps"}}})
+        d = pewpath.describe_ip("192.0.2.9", geo={"lat": 1.0, "lon": 1.0, "radius": 5, "city": "X", "cc": "ZZ"}, hints=h.freeze())
+        self.assertEqual((d["place"]["value"]["city"], d["place"]["confidence"]), ("Toronto", "high"))
+
+    def test_dict_data_and_ipv6(self):
+        d = pewpath.describe_ip("2001:db8:1::9", data={"exchanges": bundle().exchanges})
+        self.assertEqual(d["exchange"]["value"]["name"], "Example-IX")
+
+    def test_does_not_mutate_inputs(self):
+        geo = {"lat": 50.1, "lon": 8.7, "radius": 20, "city": "Frankfurt", "cc": "DE"}
+        before = dict(geo)
+        pewpath.describe_ip("192.0.2.200", geo=geo, name="ae1.fra1.example.net")
+        self.assertEqual(geo, before)
+
+    def test_cloud_module_tables_cover_known_regions(self):
+        self.assertIn("eu-central-1", cloud.AWS_REGIONS)
+        self.assertIn("europe-west3", cloud.GCP_REGIONS)
 
 
 if __name__ == "__main__":

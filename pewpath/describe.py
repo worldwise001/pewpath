@@ -12,6 +12,7 @@ absent when there is no evidence for it. Nothing is invented, and nothing is mor
   reputation  the blocklists that list the address: 'listed' is not 'malicious' (false positives, shared and stale entries)
   network_type residential | mobile | datacenter | other, with `detail`; an access ISP alone is only a weak 'residential'
   place       from the router name, an exchange, a cloud region, a hint or GeoIP, with `geo_conf` semantics
+  datacenter  candidate facilities of the provider's ASNs, consistent with the place and the round-trip bound
 
 GeoIP is a weak hint (often stale, IPv4 space is resold) and a round-trip time only bounds distance from where it was
 measured, so neither alone makes a candidate list "the" answer.
@@ -22,6 +23,11 @@ from . import datasets, geohint, iplist
 from . import hints as hints_mod
 from .hops import drop_impossible_geo, refine_hop_geo
 
+FIBER_KM_PER_MS = 200   # one way, per ms of round trip / 2
+RTT_SLACK_KM = 100
+NEAR_KM = 150           # candidates within this of a confident place (or its radius)
+WEAK_KM = 300           # ... of a plain GeoIP hint, which may be off by about this much
+MAX_CANDIDATES = 10
 _RANK = {"low": 0, "medium": 1, "high": 2}
 _GEO_HOW = {"geoip": "GeoIP fix (a hint: may be stale or the registrant's address)", "ix": "address is on an exchange peering LAN",
             "rtt": "round-trip times rule out the GeoIP fix"}
@@ -185,7 +191,56 @@ def describe_ip(ip, *, asn=None, geo=None, name=None, rtt=None, data=None, hints
                                   "radius": g.get("radius")}, conf, how,
                                  "plain GeoIP of a router is often wrong; treat as a hint" if conf == "low" else "")
 
+    # ---- datacenter: candidates, never a single claim
+    dc = _datacenter(data.facilities, asn, h, out.get("place"), g, rtt, origin)
+    if dc:
+        out["datacenter"] = dc
     return out
+
+
+def _datacenter(fac, asn, h, place, geo, rtt, origin):
+    if not fac or not asn:
+        return None
+    if asn in h.own_datacenter_asns:
+        return None   # these networks run their own buildings: a PeeringDB facility near them is a guess about someone else's
+    pname = h.provider_asns.get(asn)
+    asns = sorted({a for a, n in h.provider_asns.items() if n == pname} | {asn}) if pname else [asn]
+    pool = {f.id: f for a in asns for f in fac.by_asn(a)}
+    if not pool:
+        return None
+    how = [f"{len(pool)} facilities where {pname or 'AS' + str(asn)} (" + ", ".join(f"AS{a}" for a in asns) + ") is present in PeeringDB"]
+    ref, radius, conf = None, None, "low"
+    if place and place["value"].get("lat") is not None:
+        ref = (place["value"]["lat"], place["value"]["lon"])
+        confident = place["confidence"] in ("high", "medium")
+        radius = max(NEAR_KM if confident else WEAK_KM, place["value"].get("radius") or 0)
+        conf = "medium" if confident else "low"
+        how.append(f"within {radius:.0f} km of the place" + ("" if confident else " (a weak GeoIP hint)"))
+    bound = None
+    if origin and rtt is not None:
+        bound = rtt / 2 * FIBER_KM_PER_MS + RTT_SLACK_KM
+        how.append(f"within {bound:.0f} km of where the {rtt:g} ms round trip was measured")
+    if ref is None and bound is None:
+        return None   # every facility of a big provider is no information
+    keep = []
+    for f in pool.values():
+        d_ref = geohint.distance_km(ref[0], ref[1], f.lat, f.lon) if ref else None
+        if ref and d_ref > radius:
+            continue
+        if bound is not None and geohint.distance_km(origin[0], origin[1], f.lat, f.lon) > bound:
+            continue
+        keep.append((d_ref if ref else geohint.distance_km(origin[0], origin[1], f.lat, f.lon), f.name, f))
+    if not keep:
+        return None
+    keep.sort(key=lambda t: t[:2])
+    cands = [{"name": f.name, "city": f.city, "cc": f.cc, "lat": f.lat, "lon": f.lon, "url": f.url, "km": round(d)}
+             for d, _, f in keep[:MAX_CANDIDATES]]
+    if len(keep) > 3:
+        conf = "low"
+    if len(keep) > MAX_CANDIDATES:
+        how.append(f"{len(keep)} candidates, nearest {MAX_CANDIDATES} shown")
+    how.append("presence in a facility is not proof the address is there")
+    return _fact(cands, conf, *how)
 
 
 def _provider_kind(prov, h):
