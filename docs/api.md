@@ -7,9 +7,10 @@
 | `from_hostname(name, expect_cc=None, hints=None)` | Place and matching rule for one hostname, or `(None, None)`. |
 | `city_lookup(city, cc=None)` | Look up a city in the built-in gazetteer. |
 | `refine_hop_geo(hop, hints=None)` | Update one hop's `geo`, `geo_src` and `geo_conf` in place. |
-| `set_geo_conf(hop, hints=None)` | Set `geo_conf`: `"high"`, or `"low"` for plain GeoIP of a router. |
-| `drop_impossible_geo(hops, slack_km=100)` | Unplace hops that the round-trip times rule out. |
-| `placed_path(hops, hints=None)` | Refine every hop, drop impossible ones, then return the map points. |
+| `set_geo_conf(hop, hints=None)` | Set `geo_conf`: `"high"`, `"medium"` (GeoIP databases agree) or `"low"` (plain GeoIP of a router). |
+| `corroborate_geo(hops, km=300)` | Raise a `"low"` hop to `"medium"` when a better-placed hop of the same ASN is near. |
+| `drop_impossible_geo(hops, slack_km=100, origin=None)` | Unplace hops that the round-trip times rule out; with `origin=(lat, lon)` also each hop on its own. |
+| `placed_path(hops, hints=None, origin=None)` | Refine every hop, drop impossible ones, corroborate, then return the map points. |
 | `annotate_shared_ixs(hops, ix_names)` | Set `ix_guess` at network boundaries. |
 | `load(extra_paths)` | Build a read-only `Hints` from the packaged file plus yours. |
 | `Hints` | The hints object that `load` returns. |

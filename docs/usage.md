@@ -52,11 +52,16 @@ Hops need an `rtt` (milliseconds) for the speed-of-light check. A hop whose plac
 For a router, GeoIP often returns the owner's registered address (a backbone router named `tor2` "in Florida"), or data that has gone stale. pewpath treats it as a weak hint and marks every placed hop with `geo_conf`:
 
 - `"high"`: something other than plain GeoIP chose the place (a router name, an exchange, a cloud range or one of your hints), or the router's name puts it where GeoIP does.
-- `"low"`: plain GeoIP of a router address, with nothing to confirm it.
+- `"medium"`: plain GeoIP, but you looked the address up in several GeoIP databases (put one `{lat, lon}` per database in `geo["geo_votes"]`) and they agree within 300 km. Databases often copy the same registry data, so this is weaker than a name. `pewpath.corroborate_geo(hops)` (which `placed_path` calls) also raises a `"low"` hop to `"medium"` when a `"medium"` or `"high"` hop of the same ASN is within 300 km.
+- `"low"`: plain GeoIP of a router address with nothing to confirm it, or a spread of more than 300 km between your databases, or a hop whose ASN differs from `geo["asn"]` (the block was probably resold).
+
+IPv4 space has been split up and resold, so a registered or GeoIP location often belongs to a previous owner, and neighbouring addresses can be different networks in different places. For that reason pewpath never infers one address's location from a neighbour or from its covering prefix; `corroborate_geo` only raises confidence, it never moves or places a hop.
 
 A name that stands on its own (numbered site code, CLLI, city word) beats a GeoIP fix more than 150 km away, unless the fix comes from a cloud range or a hint. Round-trip times can still unplace a hop of either kind (above). `placed_path` carries `geo_conf` on each hop; `pewpath.set_geo_conf(hop)` sets it for one. A caller that draws the path should show `"low"` hops less firmly than `"high"` ones, and say so. The traced destination itself is a different case: pewpath cannot tell which hop it is, so decide that in your code.
 
-pewpath does not tighten the speed-of-light bound for hops it cannot rule out. On real traces, genuine transatlantic and Sydney paths come within about 64% of that bound, so a stricter stretch factor would drop correct hops.
+If you know where the trace was run from, pass `origin=(lat, lon)` to `placed_path` or `drop_impossible_geo`. Each reply is then also checked on its own: it came from at most `rtt / 2 * 200` km away, so a 5 ms hop is not in London. With a single vantage point round-trip times only bound distance, so they reject placements and never create one. The traced destination's own reply is one of the hops, so its round-trip time already bounds how far it is from the first public hops.
+
+pewpath does not tighten the speed-of-light bound for hops it cannot rule out. On real traces, genuine transatlantic and Sydney paths come within about 70% of that bound, so a stricter stretch factor would drop correct hops.
 
 ## Guess the exchange between two networks
 
