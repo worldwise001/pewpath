@@ -5,12 +5,12 @@
 [![PyPI](https://img.shields.io/pypi/v/pewpath)](https://pypi.org/project/pewpath/)
 [![License: MIT](https://img.shields.io/github/license/worldwise001/pewpath)](https://github.com/worldwise001/pewpath/blob/main/LICENSE)
 
-Infer where a traceroute path goes, from the router hostnames along it. Pure Python, standard library only, and it never touches the network.
+Infer where a traceroute path goes, from the router hostnames along it. pewpath is pure Python, uses only the standard library and never touches the network.
 
-Router names usually say where the router is (`ae1.fra1.example.net` is probably Frankfurt). pewpath reads those names, places hops that GeoIP only knows to the country, and turns the located hops into points you can draw on a map. GeoIP for a router is treated as a weak hint, so every placed hop carries a confidence level (`geo_conf`).
+Router names usually say where the router is: `ae1.fra1.example.net` is probably in Frankfurt. pewpath reads those names, places hops that GeoIP knows only to the country, and turns the placed hops into points you can draw on a map. It treats GeoIP of a router as a weak hint, so every placed hop carries a confidence level (`geo_conf`).
 
 > [!WARNING]
-> **Experimental, and written almost entirely by an AI (Claude) under human direction.** It has unit tests, but it hasn't had a careful human review. Its answers are inferences from hostnames and hints, not ground truth, so treat every placement as a guess. Read the code before relying on it for anything you care about.
+> **Experimental, and written almost entirely by an AI (Claude) under human direction.** It has unit tests, but no human has reviewed it carefully. Its answers are inferences from hostnames and hints, not ground truth, so treat every placement as a guess. Read the code before you rely on it for anything you care about.
 
 ## Install
 
@@ -48,7 +48,7 @@ print(result["path"])   # [[8.68, 50.11]], one [lon, lat] per place
 
 Hops with nothing to go on are left out.
 
-Say what one address probably is. Each fact comes with a confidence and its evidence:
+Describe one address. Each fact comes with a confidence and its evidence:
 
 ```python
 import pewpath
@@ -57,7 +57,7 @@ facts = pewpath.describe_ip("198.51.100.5", asn=16509, as_name="AMAZON-02")
 print(facts["provider"]["value"], facts["provider"]["confidence"])   # Amazon Web Services high
 ```
 
-`describe_ip` says more (cloud region, exchange, place, candidate datacenters) when you pass it reference data that you fetched, such as PeeringDB rows or a cloud provider's published ranges. pewpath builds those datasets but does not download them.
+`describe_ip` says more (cloud region, exchange, place) when you pass it reference data that you fetched, such as PeeringDB rows or a cloud provider's published ranges. pewpath builds those datasets but does not download them.
 
 ## Docs
 

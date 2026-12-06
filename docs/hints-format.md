@@ -22,8 +22,9 @@ Facts about a network, keyed by AS number:
 
 - `{"36183": {"kind": "edge"}}` marks a CDN or edge network. It appears in `Hints.edge_asns`.
 - `"kind": "anycast"` works the same way and appears in `Hints.anycast_asns`.
-- `"own_datacenter": true` marks a network large enough to run its own datacenters (AWS, Google, Microsoft, Meta, GitHub, Cloudflare, Akamai, OVHcloud). It appears in `Hints.own_datacenter_asns` and combines with `kind`.
-  - Hosts of such a network answer from inside those datacenters, so the last traceroute hop we can place is only the best hop before the host. `place_host` uses it, at low confidence, when GeoIP gives nothing finer than a country.
+- `"own_datacenter": true` marks a network large enough to run its own datacenters. The packaged file marks AWS, Google, Microsoft, Meta, GitHub, Cloudflare, Akamai, OVHcloud, Apple, Netflix and Hurricane Electric. It appears in `Hints.own_datacenter_asns` and combines with `kind`.
+  - A host of such a network answers from inside those datacenters, so the last traceroute hop pewpath can place is only the best hop before the host. `place_host` uses that hop, at low confidence, when GeoIP gives nothing finer than a country.
+  - pewpath never leaves such a network's host or router on a [Kansas guess](api.md#placing-a-host).
 - Adding `city` and `cc` pins the ASN to one place. It appears in `Hints.asn_places`.
 
 ## `prefix`

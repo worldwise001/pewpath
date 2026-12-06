@@ -76,9 +76,9 @@ Every key is optional.
 | Key | Value |
 | --- | --- |
 | `geo` | The placement, replaced when a name or exchange gave a better one. |
-| `geo_src` | What chose the place: `"geoip"`, `"hostname"`, `"IATA code"`, `"CLLI code"`, `"hint: ..."`, `"ix"`, or `"rtt"` when round-trip times rejected it. |
+| `geo_src` | What chose the place: `"geoip"`, `"hostname"`, `"IATA code"`, `"CLLI code"`, `"hint: ..."` or `"ix"`. When pewpath rejected the place instead: `"rtt"` (round-trip times rule it out) or `"kansas"` (a big provider's router on GeoIP's Kansas City or mid-US default). |
 | `geo_conf` | How far to trust the place: `"high"`, `"medium"` or `"low"` (next section). |
-| `geo_rejected` | The old `geo` of a hop that round-trip times ruled out. |
+| `geo_rejected` | The old `geo` of a hop whose place pewpath rejected. |
 
 To do this for one hop without building a path, call `pewpath.refine_hop_geo(hop)`.
 

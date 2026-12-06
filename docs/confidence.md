@@ -30,6 +30,7 @@ Two things keep a hop at `"low"` even with votes:
 
 - A name that stands on its own (numbered site code, CLLI, city word) beats a GeoIP fix more than 150 km away, unless the fix comes from a cloud range or a hint.
 - pewpath never infers one address's location from a neighbour or from its covering prefix. IPv4 space has been split up and resold, so a registered or GeoIP location often belongs to a previous owner, and neighbouring addresses can be different networks in different places.
+- GeoIP databases drop a block they cannot place on Kansas City or the middle of the US. pewpath unplaces a big provider's router that sits there on GeoIP alone, because the provider's routers are not all in Kansas.
 - `corroborate_geo` only raises confidence. It never moves or places a hop.
 - Round-trip times can still unplace a hop at any confidence level (see below).
 - pewpath cannot tell which hop is the traced destination. Decide in your code how to treat it.

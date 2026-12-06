@@ -14,14 +14,13 @@ Reference for what `describe_ip` returns. Each fact is `{value, confidence, how}
 | `reputation` | The blocklists that list the address, most severe first. | medium |
 | `network_type` | See [network type](#network-type). | varies |
 | `place` | Router name, exchange, cloud region, your hints or GeoIP, with the [`geo_conf`](confidence.md#confidence-levels-geo_conf) rules. | as `geo_conf`; country-only GeoIP gives just `cc` |
-| `datacenter` | PeeringDB facilities of the provider's ASNs, near the place and within the round-trip bound. | medium at best; low with more than three or a weak GeoIP hint |
 
 Notes on reading them:
 
-- `provider`: the origin ASN table is public data in `hints.json`. Sibling ASNs such as AWS 16509 and 14618 are one provider.
-- `anonymizer`: the `hosting` case is worded "datacenter address". It says nothing about VPN use.
-- `reputation`: it means "listed", not "malicious". Blocklists have false positives, shared addresses and stale entries.
-- `datacenter`: presence in a facility does not prove an address is there, so this is a candidate list, nearest first. It is omitted when neither a place nor a round-trip bound narrows it.
+- `provider` uses the origin ASN table in `hints.json`, which is public data. Sibling ASNs such as AWS 16509 and 14618 are one provider.
+- `anonymizer` with `kind: hosting` reads "datacenter address". It says nothing about VPN use.
+- `reputation` means "listed", not "malicious". Blocklists have false positives, shared addresses and stale entries.
+- There is no `datacenter` fact. A network's presence in a facility does not show that an address is there, so pewpath does not guess one.
 
 ## Shape of each `value`
 
@@ -35,7 +34,6 @@ Notes on reading them:
 | `reputation` | a list of `{name, level, kind}` |
 | `network_type` | `residential`, `mobile`, `datacenter` or `other`; the fact also has a `detail` key |
 | `place` | `{city, cc, lat, lon, radius}`, or `{cc}` |
-| `datacenter` | a list of up to 10 `{name, city, cc, lat, lon, url, km}` |
 
 ## Network type
 
@@ -58,5 +56,5 @@ What follows from that order:
 
 - A Tor exit or VPN in an access ISP is `datacenter`, not a home connection.
 - Mobile and residential need reverse-DNS or carrier evidence for medium.
-- Mobile is capped at medium, because mobile addresses are shared and rotate.
+- Mobile never rises above medium, because mobile addresses are shared and rotate.
 - An access ISP's ASN alone stays low, because those networks carry both home and business lines.
