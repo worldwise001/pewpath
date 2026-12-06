@@ -5,5 +5,5 @@
 - Public repo: no private data. Use documentation ranges (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) and `example.net` names; no real IPs, hostnames, MACs, locations or home-directory paths.
 - Add a place: append a tuple to `PLACES` in `pewpath/geohint.py` (name, country, lat, lon, IATA codes, CLLI prefixes, extra tokens) and a test.
 - Add a hostname rule for a network's naming scheme: add an entry to the `hostname` list in `pewpath/hints.json` (`map` or `iata`), plus a case in `tests/test_hints.py`. `prefix` stays empty there (a test enforces it).
-- Checks: `python -m unittest discover -s tests -t .` and `ruff check .`
+- Checks: `python -m unittest discover -s tests -t .` and `ruff check .`; CI also runs Semgrep (`uvx semgrep@1.188.0 scan --config p/python --config p/github-actions --metrics=off --error`). Every workflow `uses:` stays pinned to a full commit SHA with a `# vX` comment (Dependabot updates them).
 - Small focused commits, each passing the checks; commits are signed.
