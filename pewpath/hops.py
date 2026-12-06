@@ -32,6 +32,7 @@ def set_geo_conf(hop, hints=None):
     than a name; a spread of more than 300 km is "low", and so is a hop whose own ASN differs from the one the
     database implies (`geo["asn"]`): the block was probably resold.
     """
+    _drop_kansas(hop, hints)
     g = hop.get("geo") or {}
     if g.get("lat") is None:
         hop.pop("geo_conf", None)
@@ -61,7 +62,6 @@ def refine_hop_geo(hop, hints=None):
 
     Updates and returns `hop`, and changes nothing else. hints: a hints.Hints; default is the packaged one."""
     _refine(hop, hints)
-    _drop_kansas(hop, hints)
     return set_geo_conf(hop, hints)
 
 

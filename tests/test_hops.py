@@ -35,6 +35,10 @@ class KansasTest(unittest.TestCase):
         self.assertIsNone(h["geo"])
         self.assertEqual((h["geo_src"], h["geo_rejected"]["city"]), ("kansas", "Kansas City"))
 
+    def test_a_saved_trace_is_checked_too(self):
+        h = pewpath.set_geo_conf(self.hop(geo_src="geoip"))
+        self.assertEqual((h["geo"], h["geo_src"]), (None, "kansas"))
+
     def test_other_networks_and_named_routers_keep_their_place(self):
         self.assertIsNotNone(pewpath.refine_hop_geo(self.hop(asn=64500))["geo"])
         h = pewpath.refine_hop_geo(self.hop(name="ae1.mci1.example.net"))   # a name that says Kansas City
