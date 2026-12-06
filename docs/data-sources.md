@@ -10,7 +10,7 @@ Used by `load`, `from_hostname` and `refine_hop_geo`.
 
 - **Data:** the packaged `hints.json` plus your own JSON files ([Custom hints](hints.md)).
 - **Changes:** packaged rules change with pewpath releases; yours when you edit them.
-- **If stale:** fewer names are recognised. Nothing breaks. Upgrade pewpath for new rules.
+- **If stale:** pewpath recognises fewer names. Nothing breaks. Upgrade pewpath for new rules.
 
 ## Reference datasets (fetch and refresh)
 
@@ -27,7 +27,7 @@ Used by `load`, `from_hostname` and `refine_hop_geo`.
 Notes on sources:
 
 - PeeringDB: [API docs](https://docs.peeringdb.com/api_specs/).
-- Cloud range URLs are listed at the top of `pewpath/cloud.py`.
+- Cloud ranges: the URLs are at the top of `pewpath/cloud.py`.
 - Lists: bulk downloads only. Check each list's licence.
 
 `annotate_shared_ixs(hops, ix_names)` has no builder of its own. Its `ix_names(asn)` function needs exchange names per ASN, from PeeringDB `netixlan` (`asn`, `name`). That data changes over weeks.
@@ -40,7 +40,7 @@ What a stale copy costs:
 | Exchanges | A new or renumbered exchange is not recognised, so its ports look like plain addresses. |
 | Exchange names for `annotate_shared_ixs` | Wrong or missing guesses. It is only a hint. |
 | Networks | A slightly old self-declared type. |
-| Cloud ranges | New ranges are missed, and moved ones point at the old region. |
+| Cloud ranges | pewpath misses new ranges, and moved ones point at the old region. |
 | Tor, VPN, proxy and blocklists | A recycled address is wrongly tagged. Replace the whole set on each refresh and drop a list that has not refreshed within a few times its TTL. |
 
 `describe_ip(ip, ..., data=Bundle(...))` uses all of the datasets above, plus your own `asn`, `as_name`, reverse DNS and GeoIP per address. Facts it cannot support are absent. Stale data lowers accuracy but never raises confidence.

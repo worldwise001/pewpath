@@ -42,8 +42,8 @@ The same `hints=mine` argument works on:
 
 Nothing raises on a bad file, so look at `mine.errors` after loading:
 
-- A file or entry that can't be parsed is recorded in `mine.errors`.
-- A path that doesn't exist is skipped silently and is not recorded.
+- `load` records a file or entry it can't parse in `mine.errors`.
+- It skips a path that doesn't exist, silently, and records nothing.
 
 ## Next
 

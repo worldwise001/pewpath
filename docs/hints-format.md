@@ -14,7 +14,7 @@ A list of rules. Each has a `pattern` (a regular expression, matched case-insens
 
 An optional `"note"` names the rule. `from_hostname` reports a match as `hint: ` followed by the note up to its first colon, so start the note with a short name and put any example after the colon. A rule without a note is reported by its pattern, a note with no colon is reported whole, and the text is cut at 80 characters. A note of `"Apple edge: uschi6-vip-..."` is reported as `hint: Apple edge`.
 
-When a `map` has no entry for the captured code, the rule is skipped and the next rule is tried. A `map` rule for a network's own city codes can therefore sit before an `iata` rule for the codes that are airports.
+When a `map` has no entry for the captured code, pewpath skips the rule and tries the next one. A `map` rule for a network's own city codes can therefore sit before an `iata` rule for the codes that are airports.
 
 ## `asn`
 
@@ -56,4 +56,4 @@ These feed `describe_ip`. The packaged file fills them in, and your files can ad
 `load` merges the packaged `pewpath/hints.json` with your files in the order given.
 
 - Where two files place the same ASN, the later one wins.
-- Hostname rules are tried in file order, packaged rules first, and the first match that gives a place is used. Your rule can't override a packaged one.
+- pewpath tries hostname rules in file order, packaged rules first, and uses the first match that gives a place. Your rule can't override a packaged one.

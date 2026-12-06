@@ -27,7 +27,7 @@ These take the hop dicts described in the [usage guide](usage.md#place-a-whole-t
 
 `place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, home=None, hints=None)`
 
-Works out where one remote host sits on a map and how sure we are. It uses only what you pass in; nothing is fetched or drawn.
+Works out where one remote host sits on a map, and how sure that is. It uses only what you pass in. It fetches nothing and draws nothing.
 
 Pass what you already know about the host:
 
@@ -141,7 +141,7 @@ Each `Facility` has:
 | `of_asn(asn)` | The exchanges of a network. |
 | `names_of_asn(asn)` | The same, as a set of names. This is what `annotate_shared_ixs` wants. |
 
-A prefix whose `ixlan` is unknown is skipped, never guessed.
+The builder skips a prefix whose `ixlan` is unknown. It never guesses.
 
 ### Cloud ranges
 
@@ -180,7 +180,7 @@ A prefix whose `ixlan` is unknown is skipped, never guessed.
 Behaviour:
 
 - More than `max_entries` ranges raises `ValueError` rather than keeping part of a list.
-- Ranges are merged and stored compactly, and a lookup is a binary search.
+- The builder merges ranges and stores them compactly. A lookup is a binary search.
 - `from_onionoo` takes the OR addresses of all running relays.
 
 Two wrappers look an address up across several lists:

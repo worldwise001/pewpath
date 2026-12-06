@@ -46,7 +46,7 @@ print(result["path"])   # [[8.68, 50.11]]
 print(result["tail"])   # 1
 ```
 
-Hop 2 came in with a country-level GeoIP fix. Its name contains `fra1`, so it is placed in Frankfurt. The other two hops have nothing to go on and are left out.
+Hop 2 came in with a country-level GeoIP fix. Its name contains `fra1`, so pewpath places it in Frankfurt. The other two hops give pewpath nothing to go on, so it leaves them out.
 
 ### Hop keys you can pass
 
@@ -63,7 +63,7 @@ Every key is optional.
 
 ### The result
 
-`placed_path` returns `None` when no hop can be placed. Otherwise the result has three keys:
+`placed_path` returns `None` when it can place no hop. Otherwise the result has three keys:
 
 - `path`: one `[lon, lat]` point per place, in order. Consecutive hops in the same place share a point.
 - `hops`: for each point, a list of summaries of the hops located there (`ttl`, `ip`, `name`, `rtt`, `asn`, `as_name`, `city`, `cc`, `geo_src`, `geo_conf`, `ix`).
@@ -99,10 +99,10 @@ Why GeoIP is only a hint, and the exact rules for each level: [How pewpath judge
 Give each hop an `rtt` in milliseconds and `placed_path` drops placements that the speed of light rules out. `pewpath.drop_impossible_geo(hops)` does only that check.
 
 - A hop whose placement its neighbours' times rule out loses its `geo`. Example: a 22 ms reply placed in Jakarta when its neighbours are in Toronto.
-- The old value is kept as `geo_rejected`, and `geo_src` becomes `"rtt"`.
-- Hops without an `rtt`, and country-level placements, are left alone.
+- pewpath keeps the old value as `geo_rejected` and sets `geo_src` to `"rtt"`.
+- It leaves hops without an `rtt`, and country-level placements, alone.
 
-### If you know where the trace was run from
+### If you know where the trace ran from
 
 Pass `origin=(lat, lon)` to `placed_path` or `drop_impossible_geo`. Each reply is then also checked on its own: it came from at most `rtt / 2 * 200` km away, so a 5 ms hop is not in London.
 
