@@ -15,6 +15,7 @@ PLACES = (
     ("Seattle", "US", 47.61, -122.33, ["sea"], ["sttlwa"], []),
     ("Portland", "US", 45.52, -122.68, ["pdx"], ["ptldor"], []),
     ("San Jose", "US", 37.34, -121.89, ["sjc"], ["snjsca"], ["sanjose"]),
+    ("Santa Clara", "US", 37.35, -121.96, [], ["sntcca"], ["santaclara"]),
     ("Palo Alto", "US", 37.44, -122.14, ["pao"], ["plalca"], ["paloalto"]),
     ("Fremont", "US", 37.55, -121.99, [], ["frmtca"], ["fremont"]),
     ("San Francisco", "US", 37.77, -122.42, ["sfo"], ["snfcca"], ["sanfrancisco"]),

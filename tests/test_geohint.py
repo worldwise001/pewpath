@@ -35,7 +35,7 @@ class HostnameTest(unittest.TestCase):
         self.assertEqual(self.city("100ge0-36.core1.ash1.he.net"), "Ashburn")
         self.assertEqual(self.city("core2.fmt2.he.net"), "Fremont")
         # HE site codes win even when GeoIP says US (their space is registered there)
-        for host, city in (("be3.core1.tor1.he.net", "Toronto"), ("be2.core4.chi1.he.net", "Chicago"), ("be9.core1.sjc1.he.net", "San Jose")):
+        for host, city in (("100ge0-32.core1.snt1.he.net", "Santa Clara"), ("be3.core1.tor1.he.net", "Toronto"), ("be2.core4.chi1.he.net", "Chicago"), ("be9.core1.sjc1.he.net", "San Jose")):
             self.assertEqual(geohint.from_hostname(host, "US")[0]["city"], city)
         self.assertEqual(self.city("core1.fra1.he.net"), "Frankfurt")
         self.assertIsNone(self.city("ash1.example.net"))
