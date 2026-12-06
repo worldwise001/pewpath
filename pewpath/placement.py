@@ -25,6 +25,7 @@ from . import hints as _hints
 ANYCAST_ASNS = frozenset({13335, 209242, 54113, 19281, 3557, 36692})
 EDGE_ASNS = frozenset({15169, 54113, 13335, 209242, 32934, 714, 6185, 20940, 16625, 36183})
 # loc_src values that are not "a located fact": the record is a country centroid or a "near you" marker
+EDGE_RTT_MS = 40   # a PoP near you answers faster than this round trip
 WEAK_SRC = ("country", "edge", "anycast", "cdn")
 VAGUE_RADIUS_KM = 500
 KM_PER_MS_ONE_WAY = 200   # light in fibre, one way, per ms of round trip /2
@@ -65,7 +66,14 @@ def place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, 
     routed = bool(vague and not pop and route)
     if routed and own_dc:
         how.append("provider network with no location of its own: placed at the best hop before it")
-    edge = not anycast and not routed and (bool(g.get("edge")) or bool(g.get("cdn")) or (vague and (asn in EDGE_ASNS or asn in h.edge_asns)))
+    # an edge network listed by ASN is only an assumption: a ping that is too slow for a nearby PoP refutes it
+    listed = bool(vague and (asn in EDGE_ASNS or asn in h.edge_asns))
+    refuted = bool(listed and rtt is not None and rtt > EDGE_RTT_MS)
+    edge = not anycast and not routed and (bool(g.get("edge")) or bool(g.get("cdn")) or (listed and not refuted))
+    if refuted:
+        how.append(f"listed as an edge network, but {rtt:g} ms is too slow for a nearby PoP")
+    elif edge and listed and not g.get("edge") and not g.get("cdn"):
+        how.append("edge network assumed from its ASN" + (f"; {rtt:g} ms ping fits a nearby PoP" if rtt is not None else "; no ping to confirm"))
     use_pop = pop if (anycast or edge) else None
     via = ("pop" if use_pop else "anycast" if anycast else "traceroute" if routed else "edge" if edge
            else g.get("loc_src") or "geoip")

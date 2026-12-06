@@ -37,7 +37,7 @@ Pass what you already know about the host:
 | `asn` | Its origin ASN. |
 | `pops`, `pop_asn` | The CDN PoPs that serve you: `pops` is `{provider: {lat, lon, ...}}` and `pop_asn` is `{asn: provider}`. |
 | `route` | The last placed hop of a traceroute to it, as `[lon, lat]`. |
-| `rtt` | A ping time in milliseconds. |
+| `rtt` | A ping time in milliseconds. It also checks a network listed as an edge network by ASN: a round trip over 40 ms is too slow for a nearby PoP, so the host is not called an edge. |
 | `home` | Your own location as `[lon, lat]`. Pass it only when it is real. |
 
 It returns one fact, `{value, confidence, how}`. `confidence` is `"high"` when a cloud range, hint or hostname placed it, `"low"` when it is unplaced, anycast, edge, registry-placed or placed by traceroute, and `"medium"` otherwise. `how` is a list of strings. `value` is a dict with these keys:

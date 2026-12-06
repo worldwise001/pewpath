@@ -27,6 +27,15 @@ class PlaceHostTest(unittest.TestCase):
         v = self.v(US, 64500, route=[2.3, 48.8])
         self.assertEqual((v["via"], v["at"], v["unplaced"]), ("traceroute", [2.3, 48.8], False))
 
+    def test_edge_by_asn_is_refuted_by_a_slow_ping(self):
+        f = pewpath.place_host(US, 714, rtt=15)
+        self.assertTrue(f["value"]["edge"] and any("fits a nearby PoP" in h for h in f["how"]))
+        f = pewpath.place_host(US, 714, rtt=120)
+        self.assertFalse(f["value"]["edge"])
+        self.assertTrue(f["value"]["unplaced"])
+        self.assertTrue(any("too slow" in h for h in f["how"]))
+        self.assertEqual(pewpath.place_host(US, 714, rtt=120, route=[2.3, 48.8])["value"]["via"], "traceroute")
+
     def test_own_datacenter_networks_use_the_best_prior_hop(self):
         f = pewpath.place_host(US, 16509, route=[2.3, 48.8])
         self.assertEqual((f["value"]["via"], f["value"]["at"]), ("traceroute", [2.3, 48.8]))
