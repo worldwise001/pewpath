@@ -7,3 +7,4 @@ dist/
 coverage.xml
 .ruff_cache/
 .DS_Store
+*.sqlite
