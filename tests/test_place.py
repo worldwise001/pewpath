@@ -82,24 +82,38 @@ class LadderTest(unittest.TestCase):
 
 
 class WordingTest(unittest.TestCase):
-    """`how` is the sentence a map shows as it is; it must read true for a host and for a router."""
+    """`how` is what a panel shows as it is: a few words per line, true for a host and for a router alike."""
 
     def how(self, **evidence):
         return pewpath.place(evidence)["how"]
 
-    def test_the_first_sentence_says_what_placed_it(self):
-        self.assertEqual(self.how(geo=PARIS, asn=64500)[0], "GeoIP says Paris, within 20 km; nothing else confirms it")
-        self.assertEqual(self.how(geo=US, asn=64500), ["only the country is known (US): not drawn"])
-        self.assertEqual(self.how(), ["nothing says where it is: not drawn"])
+    def test_the_first_line_says_what_placed_it(self):
+        self.assertEqual(self.how(geo=PARIS, asn=64500), ["GeoIP: Paris ±20 km"])
+        self.assertEqual(self.how(geo=PARIS, name="ae1.par1.example.net"), ["GeoIP: Paris ±20 km, name agrees"])
+        self.assertEqual(self.how(geo=US, asn=64500), ["country only (US)"])
+        self.assertEqual(self.how(), ["no location data"])
+        self.assertEqual(self.how(geo=PARIS, asn=64500, rtt=2.0, home=TORONTO), ["GeoIP: Paris ±20 km", "2 ms ping rules out GeoIP"])
         cloud = dict(PARIS, loc_src="cloud", cloud={"provider": "AWS", "region": "eu-west-3"})
-        self.assertEqual(self.how(geo=cloud)[0], "in AWS eu-west-3, from the provider's published ranges")
-        self.assertIn("its name agrees", self.how(geo=PARIS, name="ae1.par1.example.net")[0])
+        self.assertEqual(self.how(geo=cloud), ["AWS eu-west-3 (published ranges)"])
+        self.assertEqual(self.how(geo=US, ix={"name": "DE-CIX Frankfurt", "city": "Frankfurt", "country": "DE"}), ["IX: DE-CIX Frankfurt"])
+        self.assertEqual(self.how(geo=US, name="ae1.yto20.example.net")[0][:13], "name: Toronto")
 
     def test_an_edge_network_is_not_said_to_be_near_you(self):
         how = self.how(geo=US, asn=20940)
-        self.assertTrue(how[0].startswith("edge network: no place of its own"))
+        self.assertEqual(how[0], "edge network: no fixed place")
         self.assertFalse(any("near you" in line for line in how))
-        self.assertTrue(any("no ping to confirm" in line for line in how))   # pewpew-map's "edge?" badge reads this
+        self.assertIn("edge assumed from ASN, no ping yet", how)   # pewpew-map's "edge?" badge reads this
+
+    def test_every_line_is_short(self):
+        cases = [dict(geo=US, asn=20940, rtt=120), dict(geo=PARIS, asn=64500, rtt=2.0, home=TORONTO),
+                 dict(geo={"lat": 39.10, "lon": -94.58, "radius": 20, "city": "Kansas City"}, asn=16509, route=TORONTO),
+                 dict(geo=US, name="ae1.syd1.example.net", rtt=5.0, home=TORONTO, route=TORONTO), dict(geo={"lat": 0, "lon": 0}),
+                 dict(geo=US, asn=393220), dict(geo=dict(PARIS, loc_src="registry")), dict(geo=US, asn=13335)]
+        for ev in cases:
+            for line in pewpath.place(ev)["how"]:
+                with self.subTest(line=line):
+                    self.assertLessEqual(len(line), 60)
+                    self.assertFalse(line.endswith("."))
 
 
 class VetoTest(unittest.TestCase):
@@ -134,7 +148,7 @@ class PathTest(unittest.TestCase):
         self.assertEqual((v["at"], v["unplaced"], v["rejected"]["city"]), (None, True, "Jakarta"))
         self.assertEqual(out["path"]["path"], [[-79.38, 43.65]])
         self.assertEqual(out["path"]["tail"], 1)
-        self.assertTrue(out["path"]["hops"][0][0]["how"][0].startswith("GeoIP says Toronto"))
+        self.assertEqual(out["path"]["hops"][0][0]["how"], ["GeoIP: Toronto ±20 km"])
 
     def test_an_earlier_rejection_is_judged_again_from_the_record(self):
         saved = self.hops({"rtt": 250.0, "geo": None, "geo_rejected": dict(self.JKT), "geo_src": "rtt"})

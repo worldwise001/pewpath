@@ -29,7 +29,7 @@ class PlaceHostTest(unittest.TestCase):
 
     def test_edge_by_asn_is_refuted_by_a_slow_ping(self):
         f = pewpath.place_host(US, 714, rtt=15)
-        self.assertTrue(f["value"]["edge"] and any("fits a nearby PoP" in h for h in f["how"]))
+        self.assertTrue(f["value"]["edge"] and any("ping fits" in h for h in f["how"]))
         f = pewpath.place_host(US, 714, rtt=120)
         self.assertFalse(f["value"]["edge"])
         self.assertTrue(f["value"]["unplaced"])
@@ -40,7 +40,7 @@ class PlaceHostTest(unittest.TestCase):
         f = pewpath.place_host(US, 16509, route=[2.3, 48.8])
         self.assertEqual((f["value"]["via"], f["value"]["at"]), ("traceroute", [2.3, 48.8]))
         self.assertEqual(f["confidence"], "low")
-        self.assertTrue(any("best hop before it" in h for h in f["how"]))
+        self.assertTrue(any("best prior hop" in h for h in f["how"]))
         self.assertTrue(pewpath.place_host(US, 16509)["value"]["unplaced"])   # no trace: still unplaced
 
     def test_placed_records_stand(self):

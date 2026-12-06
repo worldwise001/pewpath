@@ -70,21 +70,21 @@ def place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, 
     own_dc = asn in h.own_datacenter_asns
     routed = bool(vague and not pop and route)
     if routed and own_dc:
-        how.append("provider network with no location of its own: placed at the best hop before it")
+        how.append("provider network: best prior hop")
     # an edge network listed by ASN is only an assumption: a ping that is too slow for a nearby PoP refutes it
     listed = bool(vague and (asn in EDGE_ASNS or asn in h.edge_asns))
     refuted = bool(listed and rtt is not None and rtt > EDGE_RTT_MS)
     edge = not anycast and not routed and (bool(g.get("edge")) or bool(g.get("cdn")) or (listed and not refuted))
     if refuted:
-        how.append(f"listed as an edge network, but {rtt:g} ms is too slow for a nearby PoP")
+        how.append(f"{rtt:g} ms ping: too slow for an edge")
     elif edge and listed and not g.get("edge") and not g.get("cdn"):
-        how.append("edge network assumed from its ASN" + (f"; {rtt:g} ms ping fits a nearby PoP" if rtt is not None else "; no ping to confirm"))
+        how.append("edge assumed from ASN" + (f", {rtt:g} ms ping fits" if rtt is not None else ", no ping yet"))
     use_pop = pop if (anycast or edge) else None
     unplaced = bool(vague and not routed and not edge)
     ping_bad = bool(not placed_by and not unplaced and not routed and not use_pop and not edge and not anycast
                     and home and g.get("lat") is not None and ping_rules_out(home, [g["lon"], g["lat"]], rtt, g.get("radius")))
     if ping_bad:
-        how.append(f"round trip of {rtt:g} ms from home rules out the GeoIP position")
+        how.append(f"{rtt:g} ms ping rules out GeoIP")
         if route:   # our own traceroute still says roughly where it is
             routed, unplaced = True, False
         else:
@@ -93,11 +93,11 @@ def place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, 
            else g.get("loc_src") or "geoip")
     at = ([use_pop["lon"], use_pop["lat"]] if use_pop else None if anycast or edge else
           list(route) if routed else [g["lon"], g["lat"]] if g.get("lat") is not None else None)
-    how.insert(0, {"pop": "the CDN PoP that serves you", "anycast": "anycast address: no single place",
-                   "traceroute": "last placed hop of our own traceroute", "edge": "edge network: no place of its own, it answers from a site close to whoever asks"}.get(
+    how.insert(0, {"pop": "CDN PoP serving you", "anycast": "anycast: no single place",
+                   "traceroute": "last placed traceroute hop", "edge": "edge network: no fixed place"}.get(
         via, f"record placed by {via}"))
     if unplaced:
-        how.append("only country-level: not drawn unless asked")
+        how.append("country only: not drawn")
     conf = "high" if via in ("cloud", "hint", "hostname") else "low" if unplaced or via in ("anycast", "edge", "traceroute", "registry") else "medium"
     return {"value": {"via": via, "at": at, "pop": use_pop, "anycast": anycast, "edge": edge, "unplaced": unplaced,
                       "ping_bad": ping_bad, "coarse": unplaced or g.get("loc_src") == "registry"},

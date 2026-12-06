@@ -40,7 +40,7 @@ Evidence is used in this order, strongest first:
 7. GeoIP at city level. Confidence is `"low"` unless the name or several databases confirm it.
 8. Unplaced.
 
-`how` is written once, here, as sentences a map can show as they are: the first says what placed the address ("GeoIP says Paris, within 20 km; nothing else confirms it"), the rest say what was ruled out or assumed.
+`how` is written once, here, as short labels a panel can show as they are, not sentences. The first says what placed the address (`GeoIP: Paris ±20 km`, `name: Toronto (CLLI code)`, `country only (US)`); the rest say what was ruled out or assumed (`5 ms ping rules out GeoIP`).
 
 Two checks apply throughout. A round trip too short for the distance removes a place, including one a name chose. A database's shrug is never a place: 0,0 and a country centroid for any network, Kansas City or mid-US for a big provider.
 

@@ -117,7 +117,7 @@ import pewpath
 
 fact = pewpath.place_host({"cc": "US"}, 16509, route=[8.68, 50.11])
 print(fact["value"]["via"], fact["value"]["at"], fact["confidence"])   # traceroute [8.68, 50.11] low
-print(fact["how"][0])   # last placed hop of our own traceroute
+print(fact["how"][0])   # last placed traceroute hop
 ```
 
 Every argument and result key: [API reference](api.md#placing-a-host).
