@@ -55,6 +55,12 @@ class PlaceHostTest(unittest.TestCase):
         self.assertFalse(pewpath.place_host(geo, 64500, rtt=10)["value"]["ping_bad"])           # home unknown: no claim
         self.assertFalse(pewpath.place_host(geo, 64500, rtt=None, home=[-79.4, 43.7])["value"]["ping_bad"])
 
+    def test_ping_ruled_out_falls_back_to_the_traceroute(self):
+        geo = {"lat": 48.8, "lon": 2.3, "radius": 20, "city": "Paris"}
+        f = pewpath.place_host(geo, 64500, rtt=5, home=[-79.4, 43.7], route=[-79.4, 43.7])
+        self.assertEqual((f["value"]["via"], f["value"]["at"], f["value"]["unplaced"]), ("traceroute", [-79.4, 43.7], False))
+        self.assertTrue(f["value"]["ping_bad"])
+
     def test_ping_rules_out_bounds(self):
         self.assertTrue(placement.ping_rules_out([0, 0], [45, 0], 20, 20))      # 5000 km in a 20 ms round trip
         self.assertFalse(placement.ping_rules_out([0, 0], [14, 0], 20, 20))     # ~1550 km: inside

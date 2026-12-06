@@ -75,14 +75,17 @@ def place_host(geo, asn=None, *, pops=None, pop_asn=None, route=None, rtt=None, 
     elif edge and listed and not g.get("edge") and not g.get("cdn"):
         how.append("edge network assumed from its ASN" + (f"; {rtt:g} ms ping fits a nearby PoP" if rtt is not None else "; no ping to confirm"))
     use_pop = pop if (anycast or edge) else None
-    via = ("pop" if use_pop else "anycast" if anycast else "traceroute" if routed else "edge" if edge
-           else g.get("loc_src") or "geoip")
     unplaced = bool(vague and not routed and not edge)
     ping_bad = bool(not placed_by and not unplaced and not routed and not use_pop and not edge and not anycast
                     and home and g.get("lat") is not None and ping_rules_out(home, [g["lon"], g["lat"]], rtt, g.get("radius")))
     if ping_bad:
-        unplaced = True
-        how.append(f"ping time of {rtt:g} ms from home rules out the GeoIP position")
+        how.append(f"round trip of {rtt:g} ms from home rules out the GeoIP position")
+        if route:   # our own traceroute still says roughly where it is
+            routed, unplaced = True, False
+        else:
+            unplaced = True
+    via = ("pop" if use_pop else "anycast" if anycast else "traceroute" if routed else "edge" if edge
+           else g.get("loc_src") or "geoip")
     at = ([use_pop["lon"], use_pop["lat"]] if use_pop else None if anycast or edge else
           list(route) if routed else [g["lon"], g["lat"]] if g.get("lat") is not None else None)
     how.insert(0, {"pop": "the CDN PoP that serves you", "anycast": "anycast address: no single place",
