@@ -20,10 +20,10 @@ When a hostname rule matches, as it does here, `how` is `hint: ` followed by the
 
 `from_hostname` recognises:
 
-- airport codes (`fra1`, `lax1`), and four-letter ICAO airport codes (`kord`, `cyyz`, `egll`), which count only when the GeoIP country agrees
+- airport codes (`fra1`, `lax1`), and four-letter ICAO airport codes (`kord`, `cyyz`, `egll`), which count only when the GeoIP country agrees. The airports are those of the cities in the built-in gazetteer, whose codes come from the OurAirports table (public domain, every airport with both an IATA and an ICAO code)
 - CLLI codes, the city codes North American carriers use (`sttlwa01`)
-- city names (`frankfurt`)
-- vendor naming schemes listed in the packaged `hints.json` (Hurricane Electric, AWS, Tailscale, Apple)
+- city names (`frankfurt`), and a city name with a device role glued on (`ashburnbk`, `londonbb`, `chicagocr`): the city must be a whole gazetteer name of five or more letters and the rest a known role such as `bk`, `bb`, `cr`, `gw` or `core`
+- vendor naming schemes listed in the packaged `hints.json` (Hurricane Electric, AWS, Google, Akamai, GitHub, Tailscale, Apple, Arelion, Hetzner, CDN77)
 
 To add your own naming schemes, see [Custom hints](hints.md). In a rule's `note`, write a short rule name before any example, because the part before the colon is what `how` shows.
 
@@ -79,6 +79,7 @@ Every key is optional.
 | `geo_src` | What chose the place: `"geoip"`, `"IATA code"`, `"ICAO code"`, `"CLLI code"`, `"hint: ..."` or `"ix"`. When pewpath rejected the place instead: `"rtt"` (round-trip times rule it out), `"kansas"` (a big provider's router on GeoIP's Kansas City or mid-US default) or `"null"` (GeoIP answered 0,0). |
 | `geo_conf` | How far to trust the place: `"high"`, `"medium"` or `"low"` (next section). |
 | `geo_rejected` | The old `geo` of a hop whose place pewpath rejected. |
+| `geo_notes` | Present only when one trusted, weighted vote made the confidence `"medium"`: short labels naming that source and any weaker source it outweighed. The same labels end the hop's `how`. See [Getting from low to medium](confidence.md#getting-from-low-to-medium). |
 
 `path` is `None` when no hop could be placed. Otherwise it has three keys:
 
