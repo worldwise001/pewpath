@@ -82,6 +82,7 @@ def set_geo_conf(hop, hints=None):
     database implies (`geo["asn"]`): the block was probably resold.
     """
     _drop_kansas(hop, hints)
+    _drop_hq(hop, hints)
     g = hop.get("geo") or {}
     if g.get("lat") is None:
         hop.pop("geo_conf", None)
@@ -135,6 +136,31 @@ def _drop_kansas(hop, hints):
         hop["geo_src"] = how                                            # and it is now a name's place, not a shrug
     else:
         hop["geo_rejected"], hop["geo"], hop["geo_src"] = g, None, "kansas"
+
+
+HQ_NEAR_KM, HQ_RTT_MS = 300, 15   # a probe this close to the headquarters, this fast, can really be talking to it
+
+
+def _drop_hq(hop, hints):
+    """A big provider's router GeoIP-placed at the provider's headquarters (Redmond for Microsoft) is a database's
+    fallback for the owner's registration, not where the router is: unplace it. A name that agrees, an exchange, a
+    cloud range or a hint keeps it, and so does a reply time that fits (the probe is within HQ_NEAR_KM of it and the
+    reply came in under HQ_RTT_MS: a Redmond hop seen from Seattle is Redmond)."""
+    h = hints or _hints.default()
+    q = h.hq.get(hop.get("asn"))
+    g = hop.get("geo") or {}
+    if not (q and g.get("lat") is not None and hop.get("geo_src") in (None, "geoip") and g.get("loc_src") not in TRUSTED_SRC):
+        return
+    if geohint.distance_km(g["lat"], g["lon"], q["lat"], q["lon"]) > q["radius_km"]:
+        return
+    place, how = geohint.from_hostname(hop["name"], hints=hints) if hop.get("name") else (None, None)
+    if place and not geohint.contradicts(g, place, NAME_OVERRIDE_KM):
+        hop["geo_src"] = how
+        return
+    home, rtt = hop.get("home"), hop.get("rtt")
+    if home and rtt is not None and rtt <= HQ_RTT_MS and geohint.distance_km(home[1], home[0], q["lat"], q["lon"]) <= HQ_NEAR_KM:
+        return
+    hop["geo_rejected"], hop["geo"], hop["geo_src"] = g, None, "hq"
 
 
 def _refine(hop, hints):

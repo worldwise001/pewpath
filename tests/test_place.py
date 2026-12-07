@@ -392,3 +392,54 @@ class MicrosoftBackboneTest(unittest.TestCase):
         v = self.path("be2.ibr01.zzz30.ntwk.msn.net")[1]["place"]["value"]
         self.assertNotEqual(v.get("city"), "Redmond")
         self.assertIsNone(v["at"])
+
+
+class HeadquartersFallbackTest(unittest.TestCase):
+    """GeoIP often answers a big provider's registration city for any of its addresses: that is no evidence."""
+    REDMOND = {"lat": 47.67, "lon": -122.12, "city": "Redmond", "cc": "US", "loc_src": "geoip"}
+    TORONTO = [-79.38, 43.65]
+
+    def place(self, geo=None, name=None, asn=8075, **more):
+        return pewpath.place(dict({"asn": asn, "name": name, "ip": "203.0.113.7", "geo": geo or self.REDMOND}, **more))
+
+    def test_a_headquarters_fix_is_dropped_for_each_provider(self):
+        for asn, city, lat, lon in ((8075, "Redmond", 47.67, -122.12), (15169, "Mountain View", 37.39, -122.08),
+                                    (32934, "Menlo Park", 37.45, -122.18), (16509, "Seattle", 47.61, -122.33),
+                                    (16276, "Roubaix", 50.69, 3.17)):
+            f = self.place({"lat": lat, "lon": lon, "city": city, "cc": "XX", "loc_src": "geoip"}, asn=asn)
+            self.assertIsNone(f["value"]["at"], city)
+            self.assertEqual(f["value"]["rejected"]["city"], city)
+            self.assertEqual(f["confidence"], "low")
+
+    def test_the_route_stands_in_for_the_dropped_fix(self):
+        f = self.place(route=[-63.58, 44.65])
+        self.assertEqual((f["value"]["via"], f["value"]["at"], f["confidence"]), ("traceroute", [-63.58, 44.65], "low"))
+
+    def test_other_networks_and_other_cities_are_left_alone(self):
+        self.assertIsNotNone(self.place(asn=64500)["value"]["at"])   # not a listed provider
+        paris = {"lat": 48.85, "lon": 2.35, "city": "Paris", "cc": "FR", "loc_src": "geoip"}
+        self.assertIsNotNone(self.place(paris)["value"]["at"])
+        self.assertIsNotNone(self.place(dict(self.REDMOND, loc_src="cloud"))["value"]["at"])   # a published range stands
+
+    def test_a_name_that_agrees_keeps_it(self):
+        sea = {"lat": 47.61, "lon": -122.33, "city": "Seattle", "cc": "US", "loc_src": "geoip"}
+        f = self.place(sea, name="be1.rwa01.sea24.ntwk.msn.net")
+        self.assertEqual(f["value"]["via"], "name")
+
+    def test_a_fast_reply_from_nearby_keeps_it_and_a_far_one_does_not(self):
+        near = self.place(home=[-122.3, 47.6], rtt=3.0)
+        self.assertEqual(near["value"]["via"], "geoip")
+        far = self.place(home=self.TORONTO, rtt=3.0)
+        self.assertIsNone(far["value"]["at"])
+
+    def test_the_path_geometry_still_applies(self):
+        hops = [{"ttl": 1, "name": "be3.owr02.yhz30.ntwk.msn.net", "ip": "203.0.113.1", "asn": 8075, "rtt": 84.0, "geo": {}},
+                {"ttl": 2, "name": "", "ip": "203.0.113.2", "asn": 8075, "rtt": 83.7, "geo": dict(self.REDMOND)},
+                {"ttl": 3, "name": "be7.owr02.lon24.ntwk.msn.net", "ip": "203.0.113.3", "asn": 8075, "rtt": 85.0, "geo": {}}]
+        mid = pewpath.place_path(hops, home=self.TORONTO)["hops"][1]["place"]["value"]
+        self.assertNotEqual(mid.get("city"), "Redmond")
+        self.assertIsNone(mid["at"])   # unplaced, as a Kansas guess is: the path drawing joins its neighbours
+
+    def test_describe_ip_drops_it_too(self):
+        d = pewpath.describe_ip("203.0.113.7", asn=8075, geo=dict(self.REDMOND))
+        self.assertNotIn("place", d)

@@ -50,8 +50,9 @@ from . import geohint, placement
 from . import hints as _hints
 from . import hops as _hops
 
-_NOT_CHOSEN = (None, "geoip", "kansas", "null", "rtt")
-_SHRUG = {"kansas": "GeoIP default (Kansas / mid-US) ignored", "null": "GeoIP 0,0 ignored"}
+_NOT_CHOSEN = (None, "geoip", "kansas", "null", "rtt", "hq")
+_SHRUG = {"kansas": "GeoIP default (Kansas / mid-US) ignored", "null": "GeoIP 0,0 ignored",
+          "hq": "GeoIP fix is the provider's headquarters, a default: ignored"}
 
 
 def place(evidence, hints=None):
@@ -72,10 +73,11 @@ def _place(e, h):
     g0 = dict(e["geo"]) if e.get("geo") else None
     if placement.anycast_asn(e.get("asn"), h) and (g0 or {}).get("loc_src") not in _hops.TRUSTED_SRC and not (g0 or {}).get("anycast"):
         g0 = dict(g0 or {}, anycast=True)   # anycast by its network: an exchange or a name still places it, as for a flagged record
-    hop = {"name": e.get("name") or None, "asn": e.get("asn"), "geo": g0}
+    hop = {"name": e.get("name") or None, "asn": e.get("asn"), "geo": g0, "home": e.get("home"), "rtt": e.get("rtt")}
     if e.get("ix"):
         hop["ix"] = e["ix"]
     _hops.refine_hop_geo(hop, h)   # exchange, name, Kansas and 0,0 rules; sets geo_src and geo_conf
+    hop.pop("home", None), hop.pop("rtt", None)   # only the headquarters rule needed them
     src, g, rejected = hop.get("geo_src"), hop.get("geo"), hop.get("geo_rejected")
     home, rtt, route = e.get("home"), e.get("rtt"), e.get("route")
 
@@ -114,6 +116,8 @@ def _place(e, h):
 
     # nothing chose a place by itself: the record's own source, anycast and edge, the traceroute, then plain GeoIP
     rec = g or (dict(rejected, lat=None, lon=None) if rejected else {})   # a thrown-out fix keeps its flags, not its point
+    if not g and src == "hq" and rec.get("loc_src") == "geoip":
+        rec = {k: v for k, v in rec.items() if k != "loc_src"}   # plain GeoIP that was refused no longer counts as a source
     f = placement.place_host(rec, e.get("asn"), pops=e.get("pops"), pop_asn=e.get("pop_asn"), route=route, rtt=rtt, home=home, hints=h)
     v = f["value"]
     at = None if v["unplaced"] else v["at"]

@@ -76,7 +76,7 @@ Every key is optional.
 | --- | --- |
 | `place` | The placement fact: `{value, confidence, how}` (see [Place one address](#place-one-address)). |
 | `geo` | The placement, replaced when a name or exchange gave a better one, or `None` when pewpath rejected it. |
-| `geo_src` | What chose the place: `"geoip"`, `"IATA code"`, `"ICAO code"`, `"CLLI code"`, `"hint: ..."` or `"ix"`. When pewpath rejected the place instead: `"rtt"` (round-trip times rule it out), `"kansas"` (a big provider's router on GeoIP's Kansas City or mid-US default) or `"null"` (GeoIP answered 0,0). |
+| `geo_src` | What chose the place: `"geoip"`, `"IATA code"`, `"ICAO code"`, `"CLLI code"`, `"hint: ..."` or `"ix"`. When pewpath rejected the place instead: `"rtt"` (round-trip times rule it out), `"kansas"` (a big provider's router on GeoIP's Kansas City or mid-US default), `"hq"` (a big provider's router on GeoIP's headquarters city) or `"null"` (GeoIP answered 0,0). |
 | `geo_conf` | How far to trust the place: `"high"`, `"medium"` or `"low"` (next section). |
 | `geo_rejected` | The old `geo` of a hop whose place pewpath rejected. |
 | `geo_notes` | Present only when one trusted, weighted vote made the confidence `"medium"`: short labels naming that source and any weaker source it outweighed. The same labels end the hop's `how`. See [Getting from low to medium](confidence.md#getting-from-low-to-medium). |

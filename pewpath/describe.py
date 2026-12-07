@@ -173,7 +173,10 @@ def describe_ip(ip, *, asn=None, geo=None, name=None, rtt=None, data=None, hints
         hop["geo"] = dict(cloud["place"], radius=50, loc_src="cloud")
     elif ex_hit:
         hop["ix"] = {"city": ex_hit.city, "country": ex_hit.cc}
+    if origin:
+        hop["home"] = [origin[1], origin[0]]
     refine_hop_geo(hop, h)
+    hop.pop("home", None)
     if origin and rtt is not None and (hop["geo"] or {}).get("lat") is not None:
         drop_impossible_geo([hop], origin=origin)
     g = hop.get("geo") or {}

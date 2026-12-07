@@ -43,13 +43,25 @@ class HintsTest(unittest.TestCase):
                            ("core11.nbg1.hetzner.com", "Nuremberg"), ("spine2.cloud1.ash.hetzner.com", "Ashburn"),
                            ("core5.hel1.hetzner.com", "Helsinki"),
                            ("vl211.chi-cs1-core-1.cdn77.com", "Chicago"), ("vl221.chi-cs1-dist-2.cdn77.com", "Chicago"),
-                           ("be3.owr02.yhz30.ntwk.msn.net", "Halifax"), ("be2.ibr01.ork30.ntwk.msn.net", "Cork"), ("be1.ibr01.ymq33.ntwk.msn.net", "Montreal"),
+                           ("be3.owr02.yhz30.ntwk.msn.net", "Halifax"), ("be2.ibr01.ork30.ntwk.msn.net", "Cork"),
+                           ("be1.ibr01.ymq33.ntwk.msn.net", "Montreal"),
                            ("be7.owr02.lon24.ntwk.msn.net", "London"), ("be1010.rwa01.lon24.ntwk.msn.net", "London")):
             self.assertEqual(geohint.from_hostname(name)[0]["city"], city)
         self.assertIsNone(geohint.from_hostname("17-253-144-10-ntp.aaplimg.com")[0])   # an address, not a site
         self.assertIsNone(geohint.from_hostname("be2.ibr01.zzz30.ntwk.msn.net")[0])   # not an airport code: nothing is guessed
         edge = pewpath.place({"asn": 714, "name": "usnyc3-ntp-004.aaplimg.com"})   # an edge network, placed by its name
         self.assertEqual((edge["value"]["via"], edge["value"]["city"], edge["value"]["edge"]), ("name", "New York", False))
+
+
+class HeadquartersRuleTest(unittest.TestCase):
+    def test_shipped_and_bad_entries(self):
+        h = hints.default()
+        self.assertEqual((h.hq[8075]["city"], h.hq[8075]["radius_km"]), ("Redmond", 50))
+        self.assertEqual(h.hq[15169]["city"], "Mountain View")
+        bad = hints.Hints()
+        bad.merge({"asn": {"64500": {"hq": {"city": "Nowhereville"}}, "64501": {"hq": {"city": "Toronto", "cc": "CA", "radius_km": 20}}}})
+        self.assertEqual(len(bad.errors), 1)
+        self.assertEqual(bad.hq[64501]["radius_km"], 20)
 
 
 class StatelessTest(unittest.TestCase):

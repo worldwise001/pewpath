@@ -41,6 +41,7 @@ def _place(spec):
     return dict(p) if p else None
 
 
+HQ_KM = 50   # default radius of a provider's headquarters, in km
 METRO_KM = 40   # default radius of a candidate city's metro area, in km (a `sites` city may give its own metro_km)
 
 class Hints:
@@ -60,6 +61,7 @@ class Hints:
             self.edge_asns, self.anycast_asns = frozenset(self.edge_asns), frozenset(self.anycast_asns)
             self.own_datacenter_asns = frozenset(self.own_datacenter_asns)
             self.asn_places = MappingProxyType(dict(self.asn_places))
+            self.hq = MappingProxyType(dict(self.hq))
             self.prefixes, self.rules = tuple(self.prefixes), tuple(self.rules)
             self.sites = tuple(self.sites)
             self.provider_asns = MappingProxyType(dict(self.provider_asns))
@@ -74,6 +76,7 @@ class Hints:
 
     def __init__(self):
         self.edge_asns, self.anycast_asns, self.asn_places = set(), set(), {}
+        self.hq = {}   # ASN -> {city, cc, lat, lon, radius_km}: where the network is registered, a GeoIP default, not a host's place
         self.own_datacenter_asns = set()   # networks big enough that their hosts sit in their own datacenters
         self.prefixes = []        # [(cidr, place, label)]: the caller builds its own lookup from these
         self.rules = []           # [(compiled, spec)]
@@ -155,6 +158,17 @@ class Hints:
                 self.anycast_asns.add(n)
             if spec.get("own_datacenter"):
                 self.own_datacenter_asns.add(n)
+            hq = spec.get("hq")
+            if hq:
+                q = _place(hq)
+                if q:
+                    try:
+                        km = float(hq.get("radius_km", HQ_KM))
+                    except (TypeError, ValueError):
+                        km = HQ_KM
+                    self.hq[n] = dict(q, radius_km=km)
+                else:
+                    self.errors.append(f"asn {asn}: hq: unknown city {hq.get('city')!r} (give lat/lon)")
             p = _place(spec)
             if p:
                 if spec.get("note"):

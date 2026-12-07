@@ -26,6 +26,7 @@ Facts about a network, keyed by AS number:
 - `"own_datacenter": true` marks a network large enough to run its own datacenters. The packaged file marks AWS, Google, Microsoft, Meta, GitHub, Cloudflare, Akamai, OVHcloud, Apple, Netflix and Hurricane Electric. It appears in `Hints.own_datacenter_asns` and combines with `kind`.
   - A host of such a network answers from inside those datacenters, so the last traceroute hop pewpath can place is only the best hop before the host. `place` uses that hop, at low confidence, when GeoIP gives nothing finer than a country.
   - pewpath never leaves such a network's host or router on a [Kansas guess](api.md#paths).
+- `"hq": {"city": "Redmond", "cc": "US"}` (or `lat` and `lon`, and an optional `"radius_km"`, default 50) names where the network is registered. GeoIP databases often answer that city for any address of a big provider, so a plain GeoIP fix within the radius is not used: the hop gets `geo_src` `"hq"` with the fix in `geo_rejected`, and goes to `route` or stays unplaced. A router name that agrees, an exchange, a cloud range, a hint, or a reply under 15 ms measured within 300 km of the headquarters keeps it. The packaged file lists Microsoft, Google, Meta, Apple, Amazon, Cloudflare, GitHub, Akamai, Netflix, Hurricane Electric and OVHcloud.
 - Adding `city` and `cc` pins the ASN to one place. It appears in `Hints.asn_places`.
 
 ## `prefix`
