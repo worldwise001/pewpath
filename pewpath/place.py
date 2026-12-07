@@ -150,7 +150,8 @@ def _place(e, h):
                  coarse=v["coarse"], approx=approx, rejected=rejected, rule=rule), hop
 
 
-METRO_RTT_MS = 6   # a round trip this short from home stays inside the home metro; a slower hop is at a farther site
+METRO_RTT_MS = 12   # up to this round trip from home, a hop of a network with a site in the home metro is taken to be there
+STRETCH = 1.5       # a farther site needs a round trip this many times its straight-line fibre floor: real paths are not straight
 
 
 def _from_sites(e, g, h, home, rtt):
@@ -161,8 +162,9 @@ def _from_sites(e, g, h, home, rtt):
     it. Candidates a round trip from `home` cannot physically reach (no slack: a candidate is a known
     city) are dropped. A candidate stands for its metro area (`metro_km` around its centre): a GeoIP fix inside it
     agrees with the site, and the hop is put at the site, labelled with the metro's city. Otherwise a hop a few ms
-    from `home` (METRO_RTT_MS) may be in the home metro, but a slower one is at a farther site, and a hop is not put
-    nearer `home` than the previous placed hop was (no step back along the path). Of what is left the site nearest
+    from `home` (METRO_RTT_MS) is in the home metro when that is a candidate and a firm hop (a name, an exchange) has not left it, and a
+    farther site is chosen only when the round trip needs it (STRETCH times its straight-line floor), and a hop is
+    not put nearer `home` than the previous placed hop was (no step back along the path). Of what is left the site nearest
     the previous placed hop (`prev`, or `route`) wins, else the one nearest `home`. When no candidate is within
     ping range, or there is no path context to choose by, the answer is "nosite": the caller falls back to the
     previous hop or to unplaced."""
@@ -187,9 +189,19 @@ def _from_sites(e, g, h, home, rtt):
             at = min(inside, key=lambda p: dist(fix, p))
             return ("asn", [at["lon"], at["lat"]], at["city"], at["cc"], "medium",
                     f"{rule['note']}: GeoIP fix in the {at['city']} metro agrees with a listed site", None)
-    if home and rtt is not None and rtt > METRO_RTT_MS:
-        fits = [p for p in fits if dist(home, p) > p["metro_km"]] or fits   # too slow for the home metro
-        if prev:   # the path only moves outward from home
+    if home and rtt is not None:
+        near = [p for p in fits if dist(home, p) <= p["metro_km"]]
+        far = [p for p in fits if dist(home, p) > p["metro_km"]]
+        # a previous hop that a site rule itself guessed, or fell back to, is no evidence the path left the metro:
+        # one slow reply (a router answering ICMP late) must not drag every later quick hop out to Montreal
+        firm = e.get("prev_via") not in (None, "asn", "traceroute")
+        left = firm and near and placement.distance_km(home, prev) > max(p["metro_km"] for p in near)   # the path is already out
+        if near and rtt <= METRO_RTT_MS and not left:
+            fits = near   # the home metro explains the round trip: it is the default
+        else:
+            reach = [p for p in far if rtt >= STRETCH * 2 * dist(home, p) / placement.KM_PER_MS_ONE_WAY]
+            fits = reach or far or fits
+        if prev and firm:   # the path only moves outward from home
             floor = placement.distance_km(home, prev) - 100
             fits = [p for p in fits if dist(home, p) >= floor] or fits
     best = min(fits, key=lambda p: dist(anchor, p))
@@ -247,7 +259,9 @@ def place_path(hops, home=None, hints=None):
         c.pop("place", None)
         ev = {k: c.get(k) for k in ("geo", "asn", "name", "ix", "rtt", "ip")}
         ev["home"] = home
-        ev["prev"] = next((x["place"]["value"]["at"] for x in reversed(out) if x["place"]["value"]["at"]), None)
+        last = next((x["place"]["value"] for x in reversed(out) if x["place"]["value"]["at"]), None)
+        ev["prev"] = last["at"] if last else None
+        ev["prev_via"] = last["via"] if last else None
         # a name that places the hop today is judged again (an earlier run may have put it elsewhere), not trusted as saved
         renamed = False
         if c.get("geo_src") and c["geo_src"] != "ix" and c.get("name") and c.get("geo") and c["geo"].get("lat") is not None:

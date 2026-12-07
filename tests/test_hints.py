@@ -140,9 +140,15 @@ class SitesTest(unittest.TestCase):
         home = [-79.38, 43.65]
         first = self.place(h, home=home, rtt=2.0, route=home)
         self.assertEqual((first["value"]["city"], first["value"]["via"]), ("Toronto", "asn"))
-        # 9 ms is too slow for the home metro: the next hop steps out to Montreal, not back to Toronto
-        later = self.place(h, home=home, rtt=9.0, route=home)
+        # 9 ms from Toronto is no reason to leave it: Montreal is 504 km away and real paths are not straight
+        self.assertEqual(self.place(h, home=home, rtt=9.0, route=home)["value"]["city"], "Toronto")
+        # 20 ms needs the farther site: the next hop steps out to Montreal
+        later = self.place(h, home=home, rtt=20.0, route=home)
         self.assertEqual(later["value"]["city"], "Montreal")
+        # once a name or an exchange puts the path at Montreal a quick hop stays with it (no zigzag back to the home metro)
+        self.assertEqual(self.place(h, home=home, rtt=10.0, prev=[-73.57, 45.5], prev_via="name")["value"]["city"], "Montreal")
+        # but a previous hop that only a site rule guessed (one slow ICMP reply) does not drag it out
+        self.assertEqual(self.place(h, home=home, rtt=10.0, prev=[-73.57, 45.5], prev_via="asn")["value"]["city"], "Toronto")
         # and a hop after one placed in Chicago does not zigzag back to Toronto
         out = self.place(h, home=home, rtt=20.0, route=[-87.6, 41.9])
         self.assertEqual(out["value"]["city"], "Chicago")
@@ -150,12 +156,12 @@ class SitesTest(unittest.TestCase):
     def test_rtt_too_large_for_the_home_metro_leaves_it(self):
         h = self.hints()
         home = [-79.38, 43.65]
-        # the previous hop is in Toronto, but 12 ms cannot be the home metro: the next nearest candidate wins
-        f = self.place(h, home=home, rtt=12.0, route=[-79.38, 43.65])
+        # the previous hop is in Toronto, but 14 ms is more than the home metro explains: the next candidate wins
+        f = self.place(h, home=home, rtt=14.0, route=[-79.38, 43.65])
         self.assertEqual(f["value"]["city"], "Montreal")
-        # when only the home metro is within ping range it is still used rather than nothing
-        g = self.place(h, home=home, rtt=7.0, route=home)
-        self.assertIn(g["value"]["city"], ("Toronto", "Montreal"))
+        # a farther site needs 1.5 times its straight-line floor (Montreal: 5 ms): 6 ms cannot be it, 8 ms could
+        self.assertEqual(self.place(h, home=[-73.57, 45.5], rtt=6.0, route=[-73.57, 45.5])["value"]["city"], "Montreal")   # home metro
+        self.assertNotEqual(self.place(h, home=home, rtt=13.0, route=home, ip="203.0.113.9")["value"]["city"], "Chicago")
 
     def test_a_geoip_fix_in_a_candidates_metro_agrees_with_the_site(self):
         h = self.hints()
