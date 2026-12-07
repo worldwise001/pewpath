@@ -112,9 +112,12 @@ def _place(e, h):
         via, rule = "name", rec.get("loc_how") or None
     if via == "geoip":
         conf = hop.get("geo_conf") or "low"   # plain GeoIP is a weak hint unless a name or several databases confirm it
-    first = _said("geoip" if v["ping_bad"] and via == "unplaced" else via, rec, conf)   # a ruled-out fix is still named
+    first = _said("geoip" if v["ping_bad"] and via == "unplaced" else via, rec,
+                 "low" if hop.get("geo_notes") else conf)   # a ruled-out fix is still named; one trusted vote is not "other databases"
     if first:
         how.insert(0, first)
+    if via == "geoip" and conf == "medium" and hop.get("geo_notes"):
+        how.extend(hop["geo_notes"])   # which weighted source decided, and what it outweighed
     if src in _SHRUG:
         how.append(_SHRUG[src])
     if v["ping_bad"]:

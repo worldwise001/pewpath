@@ -21,6 +21,53 @@ TRUSTED_SRC = ("hint", "cloud")
 NAME_OVERRIDE_KM = 150
 # GeoIP databases whose fixes are this close agree with each other (see geo_votes)
 AGREE_KM = 300
+# a vote this heavy (the caller's own `weight`, higher = more trusted: a fresh live lookup, say) with a fix this tight
+# is believed on its own, whatever older or weaker databases say
+TRUSTED_WEIGHT = 1.5
+TRUSTED_RADIUS_KM = 100
+
+
+def _age(seconds):
+    if seconds is None:
+        return None
+    for unit, n in (("d", 86400), ("h", 3600), ("m", 60)):
+        if seconds >= n:
+            return f"{round(seconds / n)}{unit}"
+    return f"{round(seconds)}s"
+
+
+def _label(v):
+    """'IPinfo API (live, 1h)' style: the vote's source with its kind and age, whatever the caller sent."""
+    bits = [b for b in (v.get("kind"), _age(v.get("age")) if isinstance(v.get("age"), (int, float)) else None) if b]
+    name = v.get("source") or "geo vote"
+    return f"{name} ({', '.join(bits)})" if bits else name
+
+
+def trusted_vote(g, votes):
+    """(vote, notes) when one weighted vote deserves belief on its own, else (None, []).
+
+    The top vote is the one marked `chosen`, or else the heaviest. It counts when its `weight` is at least 1.5,
+    it is a city-level fix (a radius of 100 km or less, or no radius but a city) and it sits where the record's
+    own point is. Weaker votes that disagree with it by more than 300 km are named in the notes and ignored.
+    Votes without a `weight` are never trusted: the equal-weight rule handles those."""
+    weighted = [v for v in votes if isinstance(v.get("weight"), (int, float)) and not isinstance(v.get("weight"), bool)]
+    if not weighted:
+        return None, []
+    top = next((v for v in weighted if v.get("chosen")), None) or max(weighted, key=lambda v: v["weight"])
+    radius = top.get("radius") if top.get("radius") is not None else g.get("radius")
+    city = top.get("city") or g.get("city")
+    if top["weight"] < TRUSTED_WEIGHT or not (radius <= TRUSTED_RADIUS_KM if radius is not None else city):
+        return None, []
+    if geohint.distance_km(top["lat"], top["lon"], g["lat"], g["lon"]) > AGREE_KM:
+        return None, []
+    notes = [f"{_label(top)}: {f'{radius:g} km, ' if radius is not None else ''}trusted source"]
+    for v in votes:
+        if v is top or (isinstance(v.get("weight"), (int, float)) and v["weight"] >= top["weight"]):
+            continue
+        km = geohint.distance_km(top["lat"], top["lon"], v["lat"], v["lon"])
+        if km > AGREE_KM:
+            notes.append(f"{_label(v)} disagrees by {km:,.0f} km, ignored")
+    return top, notes
 
 
 def set_geo_conf(hop, hints=None):
@@ -47,8 +94,13 @@ def set_geo_conf(hop, hints=None):
         spread = max((geohint.distance_km(a["lat"], a["lon"], b["lat"], b["lon"]) for i, a in enumerate(votes) for b in votes[i + 1:]),
                      default=None)
         resold = g.get("asn") and hop.get("asn") and g["asn"] != hop["asn"]
+        trusted, notes = trusted_vote(g, votes)
+        hop.pop("geo_notes", None)
         if agrees and not geohint.is_coarse(g):
             hop["geo_conf"] = "high"
+        elif trusted and not resold:
+            hop["geo_conf"] = "medium"   # one fresh, tight, trusted fix: one step above plain GeoIP
+            hop["geo_notes"] = notes
         elif spread is not None and spread <= AGREE_KM and not resold:
             hop["geo_conf"] = "medium"
         else:

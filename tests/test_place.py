@@ -271,3 +271,70 @@ class HetznerTest(unittest.TestCase):
             json.dump({"asn": {"64500": {"city": "Toronto", "cc": "CA", "confidence": "high", "note": "AS64500 is one office"}}}, open(path, "w"))
             f = pewpath.place({"asn": 64500, "geo": {"cc": "CA", "radius": 1000}}, hints=pewpath.load([path]))
         self.assertEqual((f["confidence"], f["how"]), ("high", ["AS64500 is one office"]))
+
+
+LIVE = {"source": "Live API", "kind": "live", "age": 3600, "weight": 1.9, "lat": 48.85, "lon": 2.35, "radius": 20,
+        "city": "Paris", "cc": "FR", "chosen": True}
+STALE = {"source": "Old DB", "kind": "file", "age": 36000000, "weight": 0.1, "lat": 37.98, "lon": 23.73, "radius": 50}   # Athens
+
+
+class WeightedVotesTest(unittest.TestCase):
+    def fact(self, votes, geo=PARIS, **ev):
+        return pewpath.place(dict(ev, geo=dict(geo, geo_votes=votes), asn=64500, ip="198.51.100.7"))
+
+    def test_a_fresh_trusted_fix_is_medium_on_its_own(self):
+        f = self.fact([LIVE])
+        self.assertEqual((f["value"]["city"], f["confidence"]), ("Paris", "medium"))
+        self.assertEqual(f["how"], ["GeoIP: Paris ±20 km", "Live API (live, 1h): 20 km, trusted source"])
+
+    def test_a_stale_file_far_away_is_named_and_ignored(self):
+        f = self.fact([LIVE, STALE])
+        self.assertEqual(f["confidence"], "medium")
+        self.assertIn("Old DB (file, 417d) disagrees by 2,096 km, ignored", f["how"])
+
+    def test_the_same_fix_without_weights_is_as_before(self):
+        plain = [{k: v for k, v in LIVE.items() if k in ("lat", "lon")}, {"lat": 37.98, "lon": 23.73}]
+        self.assertEqual(self.fact(plain)["confidence"], "low")   # spread, no agreement
+        self.assertEqual(self.fact(plain[:1])["confidence"], "low")
+        agree = plain[:1] + [{"lat": 48.9, "lon": 2.3}]
+        self.assertEqual(self.fact(agree)["confidence"], "medium")
+        self.assertNotIn("trusted source", " ".join(self.fact(agree)["how"]))
+
+    def test_only_stale_votes_behave_as_before(self):
+        near = dict(STALE, lat=48.9, lon=2.3)
+        self.assertEqual(self.fact([near])["confidence"], "low")
+        self.assertEqual(self.fact([STALE, near])["confidence"], "low")
+        self.assertEqual(self.fact([dict(STALE, weight=1.4, chosen=True), near])["confidence"], "low")
+
+    def test_a_coarse_or_wide_fix_is_not_trusted(self):
+        wide = dict(LIVE, radius=400)
+        self.assertEqual(self.fact([wide], geo=dict(PARIS, radius=400))["confidence"], "low")
+        nocity = {k: v for k, v in LIVE.items() if k not in ("radius", "city")}
+        self.assertEqual(self.fact([nocity], geo={"lat": 48.85, "lon": 2.35, "cc": "FR"})["confidence"], "low")
+        nor = {k: v for k, v in LIVE.items() if k != "radius"}   # no radius, but it names a city
+        self.assertEqual(self.fact([nor], geo={k: v for k, v in PARIS.items() if k != "radius"})["confidence"], "medium")
+
+    def test_a_fast_ping_still_rules_a_trusted_fix_out(self):
+        f = self.fact([LIVE], rtt=2.0, home=TORONTO)
+        self.assertEqual((f["value"]["at"], f["confidence"]), (None, "low"))
+        self.assertTrue(f["value"]["ping_bad"])
+
+    def test_a_name_rule_beats_a_trusted_fix(self):
+        nyc = dict(LIVE, lat=40.71, lon=-74.0, city="New York", cc="US")
+        f = self.fact([nyc], geo={"lat": 40.71, "lon": -74.0, "radius": 20, "cc": "US", "city": "New York"},
+                      name="core1.fra1.example.net")
+        self.assertEqual((f["value"]["via"], f["value"]["city"], f["confidence"]), ("name", "Frankfurt", "high"))
+
+    def test_a_trusted_kansas_guess_is_still_dropped_for_a_big_provider(self):
+        kc = dict(LIVE, lat=39.1, lon=-94.58, city="Kansas City", cc="US")
+        f = pewpath.place({"asn": 15169, "ip": "203.0.113.9", "geo": dict(kc, geo_votes=[kc])})
+        self.assertIsNone(f["value"]["at"])
+        self.assertEqual((f["value"]["rejected"]["city"], f["confidence"]), ("Kansas City", "low"))
+
+    def test_unknown_keys_and_odd_weights_are_ignored(self):
+        odd = [dict(LIVE, weight="high", extra=1), dict(STALE, weight=True)]
+        self.assertEqual(self.fact(odd)["confidence"], "low")
+
+    def test_a_resold_block_stays_low(self):
+        f = pewpath.place({"asn": 64999, "ip": "198.51.100.7", "geo": dict(PARIS, asn=64500, geo_votes=[LIVE])})
+        self.assertEqual(f["confidence"], "low")
