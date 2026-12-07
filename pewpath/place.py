@@ -182,6 +182,12 @@ def _from_sites(e, g, h, home, rtt):
 
     def dist(a, p):
         return placement.distance_km(a, [p["lon"], p["lat"]])
+    if e.get("site_force"):   # place_path found no clear step farther out for this hop: it stays where the stretch is
+        held = [p for p in rule["places"] if dist(e["site_force"], p) <= p["metro_km"]]
+        if held:
+            at = min(held, key=lambda p: dist(e["site_force"], p))
+            return ("asn", [at["lon"], at["lat"]], at["city"], at["cc"], "low",
+                    f"{rule['note']}: with the stretch at {at['city']} (no clear step farther out)", None)
     if home and rtt is not None:
         near = [p for p in fits if dist(home, p) <= p["metro_km"]]
         far = [p for p in fits if dist(home, p) > p["metro_km"]]
@@ -247,7 +253,63 @@ def place_path(hops, home=None, hints=None):
     again from the original record. A hop's reply time counts as the least of its own and every later hop's: a slow
     reply is no distance. home: [lon, lat] of the machine that ran the trace, when really known."""
     h = hints or _hints.default()
-    out, records = [], []
+    out, records = _place_hops(hops, home, h, {})
+    forced = _unclear_steps(out, hops, home, h)
+    if forced:   # a farther site after a middle step that is not clear: place the stretch again without inventing the step
+        out, records = _place_hops(hops, home, h, forced)
+    path = _hops.placed_path(out, h, origin=(home[1], home[0]) if home else None)
+    return _finish(out, records, path)
+
+
+def _rule_hop(c, h):
+    v = c["place"]["value"]
+    return v["via"] == "asn" and v["at"] is not None and c.get("geo", {}).get("loc_src") == "asn" and h.sites_for(c.get("asn"), c.get("ip"))
+
+
+def _unclear_steps(out, hops, home, h):
+    """{hop index: [lon, lat] to stay at, or the far site}: a site rule's hops placed at a middle metro (Montreal) before a
+    firmly evidenced farther site (a name's Ashburn). The step is kept only when it is clear: two or more such hops, the
+    reply time well past the home-metro bound, and the far site's own floor met. Otherwise the middle hops go straight to
+    the far site if their reply time allows it, else stay where the stretch already was."""
+    if not home:
+        return {}
+    eff = _effective_rtts(hops)
+    forced = {}
+    for j, c in enumerate(out):
+        v = c["place"]["value"]
+        if v["via"] not in ("name", "ix") or v["at"] is None or eff[j] is None:
+            continue
+        rule = h.sites_for(c.get("asn"), c.get("ip"))
+        far = rule and next((p for p in rule["places"] if placement.distance_km(v["at"], [p["lon"], p["lat"]]) <= p["metro_km"]), None)
+        if not far or placement.distance_km(home, [far["lon"], far["lat"]]) <= far["metro_km"]:
+            continue
+        group, metro = [], max(p["metro_km"] for p in rule["places"])
+        for i in range(j - 1, -1, -1):
+            r = out[i]
+            if not _rule_hop(r, h) or h.sites_for(r.get("asn"), r.get("ip")) is not rule:
+                continue   # another network's hop in between is neither evidence for the step nor against it
+            at = r["place"]["value"]["at"]
+            if placement.distance_km(home, at) <= metro or placement.distance_km(at, [far["lon"], far["lat"]]) <= far["metro_km"]:
+                break   # the home metro, or the far site itself: the group of middle hops ends here
+            group.append(i)
+        if not group:
+            continue
+        group.reverse()
+        floor_far = STRETCH * 2 * placement.distance_km(home, [far["lon"], far["lat"]]) / placement.KM_PER_MS_ONE_WAY
+        clear = (len(group) >= 2 and all(eff[i] is not None and eff[i] >= METRO_RTT_MS * 1.25 for i in group)
+                 and eff[j] >= floor_far)
+        if clear:
+            continue
+        before = next((out[i]["place"]["value"]["at"] for i in range(group[0] - 1, -1, -1) if out[i]["place"]["value"]["at"]), None)
+        for i in group:
+            if eff[i] is not None and eff[i] >= floor_far:
+                forced[i] = [far["lon"], far["lat"]]
+            elif before:
+                forced[i] = before
+    return forced
+
+
+def _effective_rtts(hops):
     # a router cannot be farther than a later hop that answers sooner: a slow reply (ICMP rate limiting, a busy control
     # plane) is an upper bound, not a position. Each hop is judged by the least of its own and every later reply time.
     effective, soonest = [None] * len(hops), None
@@ -256,6 +318,12 @@ def place_path(hops, home=None, hints=None):
         if isinstance(r, (int, float)) and not isinstance(r, bool):
             soonest = r if soonest is None else min(soonest, r)
             effective[i] = soonest
+    return effective
+
+
+def _place_hops(hops, home, h, forced):
+    out, records = [], []
+    effective = _effective_rtts(hops)
     for i, given in enumerate(hops):
         c = copy.deepcopy(given)
         if c.get("geo_rejected") and not c.get("geo"):   # an earlier verdict is not evidence: start from the record
@@ -268,6 +336,7 @@ def place_path(hops, home=None, hints=None):
         c.pop("place", None)
         ev = {k: c.get(k) for k in ("geo", "asn", "name", "ix", "rtt", "ip")}
         ev["rtt"] = effective[i] if effective[i] is not None else ev["rtt"]
+        ev["site_force"] = forced.get(i)
         ev["home"] = home
         last = next((x["place"]["value"] for x in reversed(out) if x["place"]["value"]["at"]), None)
         ev["prev"] = last["at"] if last else None
@@ -305,7 +374,10 @@ def place_path(hops, home=None, hints=None):
                 c["geo"] = dict(c["geo"], anycast=True)   # no single place: the path functions skip it
         c["place"] = fact
         out.append(c)
-    path = _hops.placed_path(out, h, origin=(home[1], home[0]) if home else None)
+    return out, records
+
+
+def _finish(out, records, path):
     for c, record in zip(out, records, strict=True):
         f, v = c["place"], c["place"]["value"]
         if c.get("geo_src") == "rtt" and v["at"] is not None:   # the rest of the path ruled this hop's place out

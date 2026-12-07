@@ -220,6 +220,38 @@ class SitesTest(unittest.TestCase):
         # the 22 ms hop's GeoIP fix says Toronto, but the stretch has left it: a fix agrees with a site only inside the stretch's choice
         self.assertEqual([c["place"]["value"]["city"] for c in out], ["Toronto", "Montreal", "Montreal", "Montreal"])
 
+    def three_sites(self):
+        spec = {"sites": [{"note": "Example Net sites: made up", "asn": [64500], "cities": ["Toronto", "Montreal", "Ashburn", "Seattle"]}]}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "h.json")
+            with open(path, "w") as fh:
+                json.dump(spec, fh)
+            return pewpath.load([path])
+
+    def steps(self, rtts, firm_at=None, site="bx1-ashburnbk"):
+        """Cities along a path from Toronto; the hop at index `firm_at` is named for a site (a site code: firm evidence)."""
+        ottawa = {"lat": 45.42, "lon": -75.7, "radius": 20, "city": "Ottawa", "cc": "CA"}
+        hops = [{"ttl": i + 1, "ip": f"203.0.113.{i + 7}", "rtt": r, "asn": 64500, "private": False, "geo": dict(ottawa),
+                 "name": f"{site}.example.net" if i == firm_at else ""} for i, r in enumerate(rtts)]
+        out = pewpath.place_path(hops, home=[-79.38, 43.65], hints=self.three_sites())["hops"]
+        return [c["place"]["value"]["city"] for c in out]
+
+    def test_a_clear_step_through_montreal_to_a_named_ashburn_is_kept(self):
+        # quick, then two hops well past the home metro, then a hop named for Ashburn whose reply time meets its floor
+        self.assertEqual(self.steps([5.0, 20.0, 22.0, 24.0], firm_at=3), ["Toronto", "Montreal", "Montreal", "Ashburn"])
+
+    def test_a_lone_middle_hop_is_not_a_step_so_the_stretch_goes_straight_to_a_named_ashburn(self):
+        self.assertEqual(self.steps([5.0, 20.0, 24.0], firm_at=2), ["Toronto", "Ashburn", "Ashburn"])
+
+    def test_a_middle_hop_the_far_site_floor_does_not_allow_stays_in_the_stretch(self):
+        # 20 ms is past the home metro but under Seattle's floor (50 ms): no invented Montreal, the hop stays at Toronto
+        self.assertEqual(self.steps([5.0, 20.0, 60.0], firm_at=2, site="core1.sea1"), ["Toronto", "Toronto", "Seattle"])
+
+    def test_a_name_for_ashburn_with_a_reply_too_quick_for_it_keeps_ashburn_out(self):
+        cities = self.steps([5.0, 20.0, 22.0, 3.0], firm_at=3)
+        self.assertNotIn("Ashburn", cities)
+        self.assertEqual(cities[:3], ["Toronto"] * 3)   # the quick reply makes the earlier slow ones no distance; nothing bounces
+
     def test_no_path_ever_alternates_between_cities(self):
         import random
         h = self.hints()
