@@ -56,7 +56,7 @@ PLACES = (
     ("Honolulu", "US", 21.31, -157.86, ["hnl"], ["hnllhi"], ["honolulu"]),
     ("Anchorage", "US", 61.22, -149.90, ["anc"], ["anchak"], ["anchorage"]),
     ("Toronto", "CA", 43.65, -79.38, ["yyz", "yto"], ["trnton", "toroon"], ["toronto", "tor"]),
-    ("Montreal", "CA", 45.50, -73.57, ["yul"], ["mtrlpq"], ["montreal", "mtl", "mtrl"]),
+    ("Montreal", "CA", 45.50, -73.57, ["yul", "ymq"], ["mtrlpq"], ["montreal", "mtl", "mtrl"]),
     ("Ottawa", "CA", 45.42, -75.70, ["yow"], ["ottwon"], ["ottawa"]),
     ("Quebec City", "CA", 46.81, -71.21, ["yqb"], ["qubcpq"], ["quebec"]),
     ("Vancouver", "CA", 49.28, -123.12, ["yvr"], ["vncvbc"], ["vancouver", "van"]),

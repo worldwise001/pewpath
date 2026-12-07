@@ -43,7 +43,7 @@ class HintsTest(unittest.TestCase):
                            ("core11.nbg1.hetzner.com", "Nuremberg"), ("spine2.cloud1.ash.hetzner.com", "Ashburn"),
                            ("core5.hel1.hetzner.com", "Helsinki"),
                            ("vl211.chi-cs1-core-1.cdn77.com", "Chicago"), ("vl221.chi-cs1-dist-2.cdn77.com", "Chicago"),
-                           ("be3.owr02.yhz30.ntwk.msn.net", "Halifax"), ("be2.ibr01.ork30.ntwk.msn.net", "Cork"),
+                           ("be3.owr02.yhz30.ntwk.msn.net", "Halifax"), ("be2.ibr01.ork30.ntwk.msn.net", "Cork"), ("be1.ibr01.ymq33.ntwk.msn.net", "Montreal"),
                            ("be7.owr02.lon24.ntwk.msn.net", "London"), ("be1010.rwa01.lon24.ntwk.msn.net", "London")):
             self.assertEqual(geohint.from_hostname(name)[0]["city"], city)
         self.assertIsNone(geohint.from_hostname("17-253-144-10-ntp.aaplimg.com")[0])   # an address, not a site
