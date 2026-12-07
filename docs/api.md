@@ -22,6 +22,7 @@ One function for a remote host and for a router on a traceroute: both are an add
 | --- | --- |
 | `geo` | The GeoIP or hint record: `lat`, `lon`, `radius` (km), `city`, `cc`, and optionally `loc_src`, `anycast`, `cdn`, `edge`, `geo_votes`, `asn`. See [`geo_votes`](#geo_votes-entries). |
 | `asn` | Origin ASN of the address. |
+| `ip` | The address. Used to match `prefix` ranges of a [`sites` hint](hints-format.md#sites); `place_path` passes each hop's `ip`. |
 | `name` | Its reverse-DNS name. |
 | `ix` | `{name, city, country}` when the address is on an exchange's peering LAN. |
 | `rtt` | A round trip to it in milliseconds. |
@@ -35,10 +36,11 @@ Evidence is used in this order, strongest first:
 2. The exchange whose peering LAN holds the address.
 3. A site, airport or city code in its name.
 4. The one site of a single-site network from the hints, when GeoIP has no city.
-5. Anycast or a CDN edge: no place of its own, or the PoP that serves you when you pass it.
-6. `route`, when the GeoIP answer is vague or ruled out.
-7. GeoIP at city level. Confidence is `"low"` unless the name or several databases confirm it.
-8. Unplaced.
+5. The nearest of a network's candidate cities from a [`sites` hint](hints-format.md#sites), unless a trusted weighted vote or a hint or cloud range placed it. This can replace plain GeoIP.
+6. Anycast or a CDN edge: no place of its own, or the PoP that serves you when you pass it.
+7. `route`, when the GeoIP answer is vague or ruled out.
+8. GeoIP at city level. Confidence is `"low"` unless the name or several databases confirm it.
+9. Unplaced.
 
 `how` is written once, here, as short labels a panel can show as they are, not sentences. The first says what placed the address (`GeoIP: Paris ±20 km`, `name: Toronto (CLLI code)`, `country only (US)`, or `record placed by <loc_src>` for a record whose `loc_src` pewpath has no name for); the rest say what was ruled out or assumed (`5 ms ping rules out GeoIP`).
 

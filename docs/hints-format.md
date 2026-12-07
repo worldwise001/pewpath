@@ -37,6 +37,40 @@ Maps an address range to a place:
 - `describe_ip` uses the longest matching prefix as the address's place. `place` and `place_path` do not match prefixes; put the result in the record's `loc_src` yourself.
 - The packaged file leaves this section empty.
 
+## `sites`
+
+For a network that is in a few known cities but not which one an address is in. A list of rules:
+
+- `"asn"`: a list of AS numbers (`64500` or `"AS64500"`).
+- `"prefix"`: a list of address ranges.
+- `"cities"`: the candidate places. Each is a city name from the built-in gazetteer, or `{"city", "cc", "lat", "lon"}` for one it does not know.
+- `"note"`: `Label: details`. The label, the text before the first colon, is shown in `how`.
+
+A rule needs `asn` or `prefix`, and `cities`. A bad entry is skipped and recorded in `Hints.errors`.
+
+```json
+{
+  "sites": [
+    {
+      "note": "Example Telecom: sites in Ontario and Quebec, plus one remote office",
+      "asn": [64500],
+      "prefix": ["203.0.113.0/24"],
+      "cities": ["Toronto", "Montreal", {"city": "Remote Office", "cc": "CA", "lat": 49.9, "lon": -97.1}]
+    }
+  ]
+}
+```
+
+`place` and `place_path` use a rule only when nothing better placed the address: not when a name, an exchange, a hint, a cloud range or one trusted [weighted vote](api.md#geo_votes-entries) did, nor for a network that has a single site above. It does replace a plain GeoIP fix. Then:
+
+1. A candidate that a round trip from `home` cannot reach (the usual speed-of-light check) is dropped.
+2. Of the rest, the one nearest the previous placed hop wins. `place_path` supplies that hop. For one address, `place` uses the `route` evidence. With neither, the nearest to `home` wins.
+3. With no `home` and no previous hop there is nothing to choose by, and no feasible candidate means no choice either. In both cases the rule changes nothing and the address is judged as if the rule were absent.
+
+The result has `via` `"asn"`, confidence `"low"` and a `how` such as `Example Telecom: nearest of 3 sites to previous hop (Montreal)` (`to home` when `home` chose). `place` also reads the evidence key `ip` here, for `prefix` rules; `place_path` passes each hop's `ip`.
+
+A rule appears in `Hints.sites`, a tuple. `Hints.sites_for(asn, ip)` returns the first rule that covers an ASN or an address, or `None`. When two files list rules, the first match in file order wins, packaged rules first.
+
 ## `provider`, `mobile` and `ptr`
 
 These feed `describe_ip`. The packaged file fills them in, and your files can add to all of them.

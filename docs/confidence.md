@@ -24,6 +24,8 @@ There are three ways a plain GeoIP fix becomes `"medium"`:
 
 A name, an airport or CLLI code, a hint, a cloud range or an exchange still beats all of this. A round trip that is too fast still rules the place out. A Kansas City or 0,0 guess is still dropped.
 
+A place chosen from a [`sites` hint](hints-format.md#sites) is always `"low"`: pewpath picked one of a few candidate cities by distance, it was not told which.
+
 Two things keep a hop at `"low"` even with votes:
 
 - The databases are spread over more than 300 km, and no vote is trusted on its own.
