@@ -19,6 +19,7 @@ Schema (all sections optional):
                  "name": [{"pattern": "^AMAZON-", "provider": "Amazon Web Services"}]}   # registry AS name
   }
 """
+import ipaddress
 import json
 import os
 import re
@@ -58,6 +59,7 @@ class Hints:
             self.own_datacenter_asns = frozenset(self.own_datacenter_asns)
             self.asn_places = MappingProxyType(dict(self.asn_places))
             self.prefixes, self.rules = tuple(self.prefixes), tuple(self.rules)
+            self.sites = tuple(self.sites)
             self.provider_asns = MappingProxyType(dict(self.provider_asns))
             self.provider_clouds = MappingProxyType(dict(self.provider_clouds))
             self.provider_hosts, self.provider_names = tuple(self.provider_hosts), tuple(self.provider_names)
@@ -73,6 +75,7 @@ class Hints:
         self.own_datacenter_asns = set()   # networks big enough that their hosts sit in their own datacenters
         self.prefixes = []        # [(cidr, place, label)]: the caller builds its own lookup from these
         self.rules = []           # [(compiled, spec)]
+        self.sites = []           # [{asns, nets, places, note}]: networks placed at the nearest of a few candidate cities
         self.provider_asns, self.provider_clouds = {}, {}   # ASN -> provider name; cloud-range key -> provider name
         self.provider_kinds = {}   # provider name -> hosting | transit | vpn
         self.mobile_asns, self.mobile_names = set(), []   # mobile carriers: ASNs and AS-name regexes
@@ -94,6 +97,41 @@ class Hints:
             except (OSError, ValueError) as e:
                 self.errors.append(f"{path}: {e}")
         return self
+
+    def _site_rule(self, spec):
+        asns, nets, places = set(), [], []
+        for a in spec.get("asn") or ():
+            try:
+                asns.add(int(str(a).upper().removeprefix("AS")))
+            except ValueError:
+                self.errors.append(f"sites: bad asn {a!r}")
+        for cidr in spec.get("prefix") or ():
+            try:
+                nets.append(ipaddress.ip_network(cidr, strict=False))
+            except ValueError:
+                self.errors.append(f"sites: bad prefix {cidr!r}")
+        for c in spec.get("cities") or ():
+            p = _place({"city": c} if isinstance(c, str) else c)
+            if p:
+                places.append(p)
+            else:
+                self.errors.append(f"sites: unknown city {c!r} (give lat/lon)")
+        if (asns or nets) and places:
+            self.sites.append({"asns": frozenset(asns), "nets": tuple(nets), "places": tuple(places),
+                               "note": str(spec.get("note") or "network sites (hints)").split(":")[0][:80]})
+        elif spec:
+            self.errors.append("sites: a rule needs asn or prefix, and cities")
+
+    def sites_for(self, asn, ip):
+        """The first sites rule that covers this ASN or address, or None."""
+        try:
+            addr = ipaddress.ip_address(ip) if ip else None
+        except ValueError:
+            addr = None
+        for rule in self.sites:
+            if asn in rule["asns"] or (addr is not None and any(addr.version == n.version and addr in n for n in rule["nets"])):
+                return rule
+        return None
 
     def merge(self, d):
         if self._frozen:
@@ -124,6 +162,8 @@ class Hints:
                 self.prefixes.append((cidr, p, spec.get("label", "")))
             else:
                 self.errors.append(f"prefix {cidr}: unknown city {spec.get('city')!r} (give lat/lon)")
+        for spec in d.get("sites") or ():
+            self._site_rule(spec)
         prov = d.get("provider") or {}
         for asn, name in (prov.get("asn") or {}).items():
             try:

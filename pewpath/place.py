@@ -12,6 +12,7 @@ evidence keys (all optional; a missing one is skipped):
   rtt      a round trip to it in ms (a ping, or the reply time of the hop)
   home     [lon, lat] of the machine that measured `rtt`, only when it is really known
   route    [lon, lat] of the best-placed hop before it on our own traceroute
+  ip       the address, for `sites` hints that cover a prefix; prev: the previous placed hop (place_path sets it; place uses route)
   pops     {provider: {lat, lon, ...}} of the CDN PoPs that serve the caller; pop_asn: {asn: provider}
 
 The order of evidence, strongest first:
@@ -87,6 +88,8 @@ def _place(e, h):
         if site and geohint.is_coarse(g) and (g or {}).get("loc_src") in (None, "country", "edge"):
             chosen = ("asn", [site["lon"], site["lat"]], site.get("city"), site.get("cc"), site.get("confidence", "medium"),
                       site.get("note", "network's only site (hints)"), None)
+    if not chosen:
+        chosen = _from_sites(e, g, h, home, rtt)
     if chosen:
         via, at, city, cc, conf, said, rule = chosen
         radius = g.get("radius") if g and via != "asn" else 100
@@ -141,6 +144,28 @@ def _place(e, h):
                  coarse=v["coarse"], approx=approx, rejected=rejected, rule=rule), hop
 
 
+def _from_sites(e, g, h, home, rtt):
+    """A network the hints list candidate cities for (a `sites` rule), placed at the nearest feasible one.
+
+    Only when nothing better placed the hop: not for a record a hint or a cloud range placed, nor for one trusted
+    vote. A city a round trip from `home` cannot reach is dropped. The candidate nearest the previous placed hop
+    (`prev`, or `route`) wins, else the one nearest `home`; with neither there is nothing to choose by."""
+    rule = h.sites_for(e.get("asn"), e.get("ip"))
+    if not rule or (g or {}).get("loc_src") in _hops.TRUSTED_SRC or ((g or {}).get("lat") is not None and _hops.trusted_vote(
+            g, [v for v in g.get("geo_votes") or () if v.get("lat") is not None])[0]):
+        return None
+    prev = e.get("prev") or e.get("route")
+    anchor, label = (prev, "previous hop") if prev else (home, "home")
+    if not anchor:
+        return None
+    fits = [p for p in rule["places"] if not (home and placement.ping_rules_out(home, [p["lon"], p["lat"]], rtt, 100))]
+    if not fits:
+        return None
+    best = min(fits, key=lambda p: placement.distance_km(anchor, [p["lon"], p["lat"]]))
+    return ("asn", [best["lon"], best["lat"]], best["city"], best["cc"], "low",
+            f"{rule['note']}: nearest of {len(rule['places'])} sites to {label} ({best['city']})", None)
+
+
 def _said(via, g, conf):
     """The short label for a place the record itself carries, for plain GeoIP, or for no place. Written once, here;
     a panel shows it as it is, so it is a few words, not a sentence."""
@@ -189,8 +214,9 @@ def place_path(hops, home=None, hints=None):
             c.pop("geo_src", None)
         c.pop("geo_conf", None)
         c.pop("place", None)
-        ev = {k: c.get(k) for k in ("geo", "asn", "name", "ix", "rtt")}
+        ev = {k: c.get(k) for k in ("geo", "asn", "name", "ix", "rtt", "ip")}
         ev["home"] = home
+        ev["prev"] = next((x["place"]["value"]["at"] for x in reversed(out) if x["place"]["value"]["at"]), None)
         # a name that places the hop today is judged again (an earlier run may have put it elsewhere), not trusted as saved
         renamed = False
         if c.get("geo_src") and c["geo_src"] != "ix" and c.get("name") and c.get("geo") and c["geo"].get("lat") is not None:

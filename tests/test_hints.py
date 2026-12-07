@@ -94,3 +94,71 @@ class StatelessTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SitesTest(unittest.TestCase):
+    """`sites`: a network placed at the nearest of a few candidate cities, given the path (documentation addresses)."""
+
+    def hints(self):
+        spec = {"sites": [{"note": "Example Net sites: made up", "asn": [64500], "prefix": ["203.0.113.0/24"],
+                           "cities": ["Toronto", "Montreal", "Chicago", {"city": "Remote", "cc": "CA", "lat": 49.9, "lon": -97.1}]}]}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "h.json")
+            with open(path, "w") as fh:
+                json.dump(spec, fh)
+            h = pewpath.load([path])
+        self.assertEqual(h.errors, ())
+        return h
+
+    def place(self, h, **ev):
+        ottawa = {"lat": 45.42, "lon": -75.7, "radius": 20, "city": "Ottawa", "cc": "CA"}
+        return pewpath.place(dict({"ip": "203.0.113.7", "geo": ottawa}, **ev), hints=h)
+
+    def test_nearest_to_the_previous_hop(self):
+        h = self.hints()
+        f = self.place(h, route=[-79.38, 43.65])
+        self.assertEqual((f["value"]["city"], f["confidence"], f["value"]["via"]), ("Toronto", "low", "asn"))
+        self.assertIn("Example Net sites: nearest of 4 sites to previous hop (Toronto)", f["how"])
+        self.assertEqual(self.place(h, route=[-73.57, 45.5])["value"]["city"], "Montreal")
+        self.assertEqual(self.place(h, route=[-87.6, 41.9])["value"]["city"], "Chicago")
+
+    def test_a_ping_drops_a_far_candidate(self):
+        h = self.hints()
+        # the hop answers in 3 ms from Toronto: Montreal (500 km) and Chicago cannot be it, even though the previous hop is nearer Montreal
+        f = self.place(h, route=[-73.57, 45.5], home=[-79.38, 43.65], rtt=3.0)
+        self.assertEqual(f["value"]["city"], "Toronto")
+        far = self.place(h, home=[-123.1, 49.28], rtt=1.0)   # from Vancouver in 1 ms: nothing fits
+        self.assertTrue(far["value"]["ping_bad"])   # no candidate fits: no choice is made, and the usual ping rule judges the record
+
+    def test_without_a_route_the_nearest_to_home_wins_and_with_neither_nothing_changes(self):
+        h = self.hints()
+        self.assertEqual(self.place(h, home=[-87.6, 41.9])["value"]["city"], "Chicago")
+        self.assertEqual(self.place(h)["value"]["city"], "Ottawa")
+
+    def test_by_asn_and_a_name_ix_hint_or_trusted_vote_still_wins(self):
+        h = self.hints()
+        self.assertEqual(pewpath.place({"asn": 64500, "route": [-73.57, 45.5]}, hints=h)["value"]["city"], "Montreal")
+        self.assertEqual(self.place(h, name="core1.fra1.example.net", route=[-79.38, 43.65])["value"]["city"], "Frankfurt")
+        ix = {"name": "TorIX", "city": "Toronto", "country": "CA"}
+        coarse = {"lat": 37.75, "lon": -97.8, "radius": 1000, "cc": "CA"}
+        self.assertEqual(self.place(h, geo=coarse, ix=ix, route=[-73.57, 45.5])["value"]["via"], "ix")
+        pinned = self.place(h, geo={"lat": 41.9, "lon": -87.6, "city": "Chicago", "cc": "US", "loc_src": "hint"}, route=[-79.38, 43.65])
+        self.assertEqual(pinned["value"]["city"], "Chicago")
+        vote = {"source": "Live", "kind": "live", "age": 60, "weight": 1.9, "lat": 45.42, "lon": -75.7, "radius": 10,
+                "city": "Ottawa", "chosen": True}
+        g = {"lat": 45.42, "lon": -75.7, "radius": 10, "city": "Ottawa", "cc": "CA", "geo_votes": [vote]}
+        self.assertEqual(self.place(h, geo=g, route=[-79.38, 43.65])["value"]["city"], "Ottawa")
+
+    def test_place_path_uses_the_previous_placed_hop(self):
+        h = self.hints()
+        ottawa = {"lat": 45.42, "lon": -75.7, "radius": 20, "city": "Ottawa", "cc": "CA"}
+        hops = [{"ttl": 1, "ip": "192.0.2.1", "name": "core1.yto1.example.net", "asn": 64501, "rtt": 1.0},
+                {"ttl": 2, "ip": "203.0.113.9", "asn": 64500, "rtt": 4.0, "geo": ottawa}]
+        out = pewpath.place_path(hops, home=[-79.38, 43.65], hints=h)["hops"]
+        self.assertEqual(out[1]["place"]["value"]["city"], "Toronto")
+
+    def test_bad_rules_are_reported(self):
+        from pewpath.hints import Hints
+        h = Hints()
+        h.merge({"sites": [{"asn": ["x"], "cities": ["Nowhere"]}, {"cities": ["Toronto"]}, {"prefix": ["nope"], "asn": [1], "cities": ["Toronto"]}]})
+        self.assertEqual(len(h.errors), 5)
