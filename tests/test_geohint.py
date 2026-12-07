@@ -17,7 +17,7 @@ class HostnameTest(unittest.TestCase):
 
     def test_clli_and_words(self):
         self.assertEqual(self.city("ae-1.r20.sttlwa01.us.bb.gin.ntt.net"), "Seattle")
-        self.assertEqual(from_hostname("akamai_bx08-toroonxnzb9.net.bell.ca")[1], "CLLI code")
+        self.assertEqual(from_hostname("akamai_bx08-toroonxnzb9.net.example.net")[1], "CLLI code")
         self.assertEqual(self.city("if-bundle-8-2.qcore2.av2-amsterdam.as6453.net"), "Amsterdam")
 
     def test_city_glued_to_a_device_role(self):
