@@ -76,6 +76,7 @@ PLACES = (
     ("London", "GB", 51.51, -0.13, ["lhr", "lon", "lcy"], [], ["london", "ldn"]),
     ("Manchester", "GB", 53.48, -2.24, ["man"], [], ["manchester"]),
     ("Dublin", "IE", 53.35, -6.26, ["dub"], [], ["dublin"]),
+    ("Cork", "IE", 51.90, -8.47, ["ork"], [], ["cork"]),
     ("Amsterdam", "NL", 52.37, 4.90, ["ams"], [], ["amsterdam"]),
     ("Brussels", "BE", 50.85, 4.35, ["bru"], [], ["brussels"]),
     ("Paris", "FR", 48.86, 2.35, ["cdg", "par", "ory"], [], ["paris"]),

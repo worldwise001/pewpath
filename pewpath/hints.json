@@ -83,6 +83,11 @@
       "map": {"nbg": "Nuremberg", "hel": "Helsinki", "ash": "Ashburn"}
     },
     {
+      "note": "Microsoft backbone routers: <device>.<device>.<site><nn>.ntwk.msn.net, the site is an airport code plus a number (yhz30 Halifax, lon24 London, ork30 Cork); a code that is not an airport code places nothing",
+      "pattern": "\\.([a-z]{3})\\d{2}\\.ntwk\\.msn\\.net$",
+      "iata": 1
+    },
+    {
       "note": "CDN77 PoP routers: <airport>-cs<n>-core-<n>.cdn77.com (chi-cs1-core-1)",
       "pattern": "(?:^|\\.)([a-z]{3})-cs\\d+-[a-z]+-\\d+\\.cdn77\\.com$",
       "iata": 1

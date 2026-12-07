@@ -42,9 +42,12 @@ class HintsTest(unittest.TestCase):
                            ("ldn-bb2-link.ip.twelve99.net", "London"),
                            ("core11.nbg1.hetzner.com", "Nuremberg"), ("spine2.cloud1.ash.hetzner.com", "Ashburn"),
                            ("core5.hel1.hetzner.com", "Helsinki"),
-                           ("vl211.chi-cs1-core-1.cdn77.com", "Chicago"), ("vl221.chi-cs1-dist-2.cdn77.com", "Chicago")):
+                           ("vl211.chi-cs1-core-1.cdn77.com", "Chicago"), ("vl221.chi-cs1-dist-2.cdn77.com", "Chicago"),
+                           ("be3.owr02.yhz30.ntwk.msn.net", "Halifax"), ("be2.ibr01.ork30.ntwk.msn.net", "Cork"),
+                           ("be7.owr02.lon24.ntwk.msn.net", "London"), ("be1010.rwa01.lon24.ntwk.msn.net", "London")):
             self.assertEqual(geohint.from_hostname(name)[0]["city"], city)
         self.assertIsNone(geohint.from_hostname("17-253-144-10-ntp.aaplimg.com")[0])   # an address, not a site
+        self.assertIsNone(geohint.from_hostname("be2.ibr01.zzz30.ntwk.msn.net")[0])   # not an airport code: nothing is guessed
         edge = pewpath.place({"asn": 714, "name": "usnyc3-ntp-004.aaplimg.com"})   # an edge network, placed by its name
         self.assertEqual((edge["value"]["via"], edge["value"]["city"], edge["value"]["edge"]), ("name", "New York", False))
 
