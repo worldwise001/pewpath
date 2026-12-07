@@ -43,7 +43,7 @@ For a network that is in a few known cities but not which one an address is in. 
 
 - `"asn"`: a list of AS numbers (`64500` or `"AS64500"`).
 - `"prefix"`: a list of address ranges.
-- `"cities"`: the candidate places. Each is a city name from the built-in gazetteer, or `{"city", "cc", "lat", "lon"}` for one it does not know.
+- `"cities"`: the candidate places. Each is a city name from the built-in gazetteer, or `{"city", "cc", "lat", "lon"}` for one it does not know. A city stands for its metro area: add `"metro_km"` (default 40) to set how far from its centre the metro reaches.
 - `"note"`: `Label: details`. The label, the text before the first colon, is shown in `how`.
 
 A rule needs `asn` or `prefix`, and `cities`. A bad entry is skipped and recorded in `Hints.errors`.
@@ -64,12 +64,14 @@ A rule needs `asn` or `prefix`, and `cities`. A bad entry is skipped and recorde
 A `sites` rule says that GeoIP is no guide for this network, such as a registry address or a head office. `place` and `place_path` apply it to every address it covers, and it outranks every GeoIP fix, even a trusted [weighted vote](api.md#geo_votes-entries). A name, an exchange, a hint or cloud range that placed the record, and the one site of a single-site network above (when GeoIP knows only the country) beat it. Then:
 
 1. A candidate that a round trip from `home` cannot reach is dropped. The bound is strict: no slack and no fix radius, because a candidate is a known city.
-2. Of the rest, the one nearest the previous placed hop wins. `place_path` supplies that hop. For one address, `place` uses the `route` evidence. With neither, the nearest to `home` wins.
-3. When no candidate is within ping range, or there is nothing to choose by (no previous hop and no `home`), pewpath does not fall back to the record's own address. With a previous hop the address is placed there, `via` `"traceroute"`, confidence `"low"`. With none it is unplaced.
+2. A GeoIP fix (radius under 500 km) inside a candidate's metro agrees with that site: the hop is put at the site, labelled with the metro's city, confidence `"medium"`.
+3. A hop slower than 6 ms from `home` is not in the home metro, so candidates in it are dropped (unless nothing else is left), and a hop is not put nearer `home` than about 100 km short of the previous placed hop, so the path steps outward without zigzagging. A first hop of a few ms from `home` stays in the home metro when it is a candidate.
+4. Of the rest, the one nearest the previous placed hop wins. `place_path` supplies that hop. For one address, `place` uses the `route` evidence. With neither, the nearest to `home` wins.
+5. When no candidate is within ping range, or there is nothing to choose by (no previous hop and no `home`), pewpath does not fall back to the record's own address. With a previous hop the address is placed there, `via` `"traceroute"`, confidence `"low"`. With none it is unplaced.
 
 A chosen site has `via` `"asn"`, confidence `"low"` and a `how` such as `Example Telecom: nearest of 3 sites to previous hop (Montreal)` (`to home` when `home` chose). When no site is chosen, `how` starts with `Example Telecom: no known site within ping range` (then `placed at best prior hop`) or `Example Telecom: no path to choose a site by` (then `country only: not drawn`). `place` reads the evidence key `ip` for `prefix` rules; `place_path` passes each hop's `ip`.
 
-A rule appears in `Hints.sites`, a tuple. `Hints.sites_for(asn, ip)` returns the first rule that covers an ASN or an address, or `None`. When two files list rules, the first match in file order wins, packaged rules first. The packaged file has one rule, for Bell Canada (AS577 and AS6539 and Bell's ARIN blocks), with only the interconnect cities that PeeringDB lists for those networks: Montreal, Ashburn, Chicago, New York and Seattle.
+A rule appears in `Hints.sites`, a tuple. `Hints.sites_for(asn, ip)` returns the first rule that covers an ASN or an address, or `None`. When two files list rules, the first match in file order wins, packaged rules first. The packaged file has one rule, for Bell Canada (AS577 and AS6539 and Bell's ARIN blocks), with only the interconnect cities that PeeringDB lists for those networks: Toronto (added because Bell router names carry Toronto site codes, though PeeringDB lists no Toronto facility), Montreal, Ashburn, Chicago, New York and Seattle.
 
 ## `provider`, `mobile` and `ptr`
 

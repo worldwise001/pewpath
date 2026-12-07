@@ -41,6 +41,8 @@ def _place(spec):
     return dict(p) if p else None
 
 
+METRO_KM = 40   # default radius of a candidate city's metro area, in km (a `sites` city may give its own metro_km)
+
 class Hints:
     """Hostname rules, ASN facts and prefix hints. Build with load(), then use: after freeze() (which load() calls)
     the object is read-only, so one instance can be shared freely and two never affect each other."""
@@ -113,7 +115,11 @@ class Hints:
         for c in spec.get("cities") or ():
             p = _place({"city": c} if isinstance(c, str) else c)
             if p:
-                places.append(p)
+                try:
+                    km = float(c.get("metro_km", METRO_KM)) if isinstance(c, dict) else METRO_KM
+                except (TypeError, ValueError):
+                    km = METRO_KM
+                places.append(dict(p, metro_km=km))   # the city stands for its metro area: this far from its centre
             else:
                 self.errors.append(f"sites: unknown city {c!r} (give lat/lon)")
         if (asns or nets) and places:

@@ -135,6 +135,38 @@ class SitesTest(unittest.TestCase):
         self.assertTrue(alone["value"]["unplaced"])
         self.assertEqual(alone["how"][0], "Example Net sites: no known site within ping range")
 
+    def test_a_fast_first_hop_is_in_the_home_metro_and_a_later_one_at_a_farther_candidate(self):
+        h = self.hints()
+        home = [-79.38, 43.65]
+        first = self.place(h, home=home, rtt=2.0, route=home)
+        self.assertEqual((first["value"]["city"], first["value"]["via"]), ("Toronto", "asn"))
+        # 9 ms is too slow for the home metro: the next hop steps out to Montreal, not back to Toronto
+        later = self.place(h, home=home, rtt=9.0, route=home)
+        self.assertEqual(later["value"]["city"], "Montreal")
+        # and a hop after one placed in Chicago does not zigzag back to Toronto
+        out = self.place(h, home=home, rtt=20.0, route=[-87.6, 41.9])
+        self.assertEqual(out["value"]["city"], "Chicago")
+
+    def test_rtt_too_large_for_the_home_metro_leaves_it(self):
+        h = self.hints()
+        home = [-79.38, 43.65]
+        # the previous hop is in Toronto, but 12 ms cannot be the home metro: the next nearest candidate wins
+        f = self.place(h, home=home, rtt=12.0, route=[-79.38, 43.65])
+        self.assertEqual(f["value"]["city"], "Montreal")
+        # when only the home metro is within ping range it is still used rather than nothing
+        g = self.place(h, home=home, rtt=7.0, route=home)
+        self.assertIn(g["value"]["city"], ("Toronto", "Montreal"))
+
+    def test_a_geoip_fix_in_a_candidates_metro_agrees_with_the_site(self):
+        h = self.hints()
+        # Mississauga is ~25 km from Toronto's centre: inside the metro, so the site is confirmed and labelled Toronto
+        fix = {"lat": 43.59, "lon": -79.64, "radius": 20, "city": "Mississauga", "cc": "CA"}
+        f = self.place(h, geo=fix, route=[-73.57, 45.5])
+        self.assertEqual((f["value"]["city"], f["confidence"], f["value"]["via"]), ("Toronto", "medium", "asn"))
+        self.assertIn("GeoIP fix in the Toronto metro agrees with a listed site", f["how"][0])
+        # a fix outside every metro (Ottawa) is not an agreement: the path decides
+        self.assertEqual(self.place(h, route=[-73.57, 45.5])["value"]["city"], "Montreal")
+
     def test_without_a_route_the_nearest_to_home_wins_and_with_neither_it_is_unplaced(self):
         h = self.hints()
         self.assertEqual(self.place(h, home=[-87.6, 41.9])["value"]["city"], "Chicago")
@@ -174,7 +206,7 @@ class SitesTest(unittest.TestCase):
     def test_the_shipped_bell_rule_beats_a_trusted_live_ottawa_vote(self):
         h = pewpath.load()
         rule = h.sites_for(577, None)
-        self.assertEqual(sorted(p["city"] for p in rule["places"]), ["Ashburn", "Chicago", "Montreal", "New York", "Seattle"])
+        self.assertEqual(sorted(p["city"] for p in rule["places"]), ["Ashburn", "Chicago", "Montreal", "New York", "Seattle", "Toronto"])
         self.assertIs(h.sites_for(6539, None), rule)
         self.assertIs(h.sites_for(None, "142.113.0.1"), rule)
         self.assertIs(h.sites_for(None, "64.231.9.9"), rule)
@@ -184,13 +216,12 @@ class SitesTest(unittest.TestCase):
         old = {"source": "File", "kind": "file", "age": 36000000, "weight": 0.1, "lat": 43.63, "lon": -79.37}
         geo = {"lat": 45.34, "lon": -75.58, "radius": 25, "city": "Ottawa", "cc": "CA", "geo_votes": [vote, old]}
         toronto = [-79.38, 43.65]
-        # 4.6 ms from Toronto: Montreal (504 km) is out of range, and the registry's Ottawa is no fallback
+        # 4.6 ms from Toronto: Montreal (504 km) is out of range, the home metro is not, and the registry's Ottawa is no fallback
         for ev in (dict(asn=577), dict(ip="142.113.0.2"), dict(ip="64.231.9.10", asn=64999)):
             f = pewpath.place(dict(ev, geo=geo, home=toronto, rtt=4.6, route=toronto), hints=h)
-            self.assertEqual((f["value"]["via"], f["value"]["at"], f["confidence"]), ("traceroute", toronto, "low"))
-            self.assertEqual(f["how"][0], h.sites[0]["note"] + ": no known site within ping range")
+            self.assertEqual((f["value"]["via"], f["value"]["city"], f["confidence"]), ("asn", "Toronto", "low"))
             gone = pewpath.place(dict(ev, geo=geo, home=toronto, rtt=4.6), hints=h)
-            self.assertTrue(gone["value"]["unplaced"])
+            self.assertEqual(gone["value"]["city"], "Toronto")
         # a candidate within range and nearest the path wins: 90 ms from Toronto, previous hop in Chicago
         f = pewpath.place({"asn": 577, "geo": geo, "home": toronto, "rtt": 90.0, "route": [-87.6, 41.9]}, hints=h)
         self.assertEqual((f["value"]["city"], f["value"]["via"]), ("Chicago", "asn"))

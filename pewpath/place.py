@@ -150,15 +150,22 @@ def _place(e, h):
                  coarse=v["coarse"], approx=approx, rejected=rejected, rule=rule), hop
 
 
+METRO_RTT_MS = 6   # a round trip this short from home stays inside the home metro; a slower hop is at a farther site
+
+
 def _from_sites(e, g, h, home, rtt):
     """A network the hints list candidate cities for (a `sites` rule): None when no rule applies, else a choice tuple.
 
     The rule says GeoIP is no guide for this network (a registry address, or an HQ), so it outranks every GeoIP
     fix, trusted votes included; only a hint or a cloud range that placed the record, a name and an exchange beat
     it. Candidates a round trip from `home` cannot physically reach (no slack: a candidate is a known
-    city) are dropped; the one nearest the previous placed hop
-    (`prev`, or `route`) wins, else the one nearest `home`. When no candidate is within ping range, or there is no
-    path context to choose by, the answer is "nosite": the caller falls back to the previous hop or to unplaced."""
+    city) are dropped. A candidate stands for its metro area (`metro_km` around its centre): a GeoIP fix inside it
+    agrees with the site, and the hop is put at the site, labelled with the metro's city. Otherwise a hop a few ms
+    from `home` (METRO_RTT_MS) may be in the home metro, but a slower one is at a farther site, and a hop is not put
+    nearer `home` than the previous placed hop was (no step back along the path). Of what is left the site nearest
+    the previous placed hop (`prev`, or `route`) wins, else the one nearest `home`. When no candidate is within
+    ping range, or there is no path context to choose by, the answer is "nosite": the caller falls back to the
+    previous hop or to unplaced."""
     rule = h.sites_for(e.get("asn"), e.get("ip"))
     if not rule or (g or {}).get("loc_src") in _hops.TRUSTED_SRC:
         return None
@@ -170,7 +177,22 @@ def _from_sites(e, g, h, home, rtt):
     fits = [p for p in rule["places"] if not (home and placement.ping_rules_out(home, [p["lon"], p["lat"]], rtt, 0, slack=0))]
     if not fits:
         return nosite
-    best = min(fits, key=lambda p: placement.distance_km(anchor, [p["lon"], p["lat"]]))
+
+    def dist(a, p):
+        return placement.distance_km(a, [p["lon"], p["lat"]])
+    if g and g.get("lat") is not None and (g.get("radius") or 0) < 500:   # a fix in a candidate's metro agrees with it
+        fix = [g["lon"], g["lat"]]
+        inside = [p for p in fits if dist(fix, p) <= p["metro_km"]]
+        if inside:
+            at = min(inside, key=lambda p: dist(fix, p))
+            return ("asn", [at["lon"], at["lat"]], at["city"], at["cc"], "medium",
+                    f"{rule['note']}: GeoIP fix in the {at['city']} metro agrees with a listed site", None)
+    if home and rtt is not None and rtt > METRO_RTT_MS:
+        fits = [p for p in fits if dist(home, p) > p["metro_km"]] or fits   # too slow for the home metro
+        if prev:   # the path only moves outward from home
+            floor = placement.distance_km(home, prev) - 100
+            fits = [p for p in fits if dist(home, p) >= floor] or fits
+    best = min(fits, key=lambda p: dist(anchor, p))
     return ("asn", [best["lon"], best["lat"]], best["city"], best["cc"], "low",
             f"{rule['note']}: nearest of {len(rule['places'])} sites to {label} ({best['city']})", None)
 
