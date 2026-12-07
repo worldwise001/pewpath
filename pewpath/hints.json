@@ -59,6 +59,11 @@
       "iata": 1
     },
     {
+      "note": "Bell border routers: bx<N>-<city><site letters> (bx1-torontoxn, bx10-chicagodt, ARIN/PTR names under bell.ca and inoc-network.bell.ca). Only the tokens seen are listed; the letters after the city are Bell's own site code",
+      "pattern": "(?:^|[_.\\s-])bx\\d+-(torontoxn|chicagodt)(?:[_./-]|$)",
+      "map": {"torontoxn": "Toronto", "chicagodt": "Chicago"}
+    },
+    {
       "note": "Tailscale DERP relays: derpN = region N (login.tailscale.com/derpmap/default)",
       "pattern": "^derp(\\d+)[a-z]?\\.tailscale\\.com$",
       "map": {"1": "New York", "2": "San Francisco", "3": "Singapore", "4": "Frankfurt", "5": "Sydney",

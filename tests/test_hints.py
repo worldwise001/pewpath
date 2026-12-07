@@ -268,6 +268,14 @@ class SitesTest(unittest.TestCase):
             if "Toronto" in seen:
                 self.assertEqual(seen.index("Toronto"), 0, f"{rtts} -> {cities}")   # home first, never back to it
 
+    def test_bell_border_router_names_with_a_city_and_site_letters_place_by_name(self):
+        h = pewpath.load()
+        for name, city in (("telus_bx1-torontoxn", "Toronto"), ("bx10-chicagodt_et-8/1/2_ae8.net.bell.ca", "Chicago")):
+            f = pewpath.place({"name": name, "asn": 577, "ip": "203.0.113.9"}, hints=h)
+            self.assertEqual((f["value"]["via"], f["value"]["city"]), ("name", city), name)
+        # a different token is not guessed at
+        self.assertNotEqual(pewpath.place({"name": "bx3-nowherexx.example.net", "ip": "203.0.113.9"}, hints=h)["value"]["via"], "name")
+
     def test_a_geoip_fix_in_a_candidates_metro_agrees_with_the_site(self):
         h = self.hints()
         # Mississauga is ~25 km from Toronto's centre: inside the metro, so the site is confirmed and labelled Toronto
