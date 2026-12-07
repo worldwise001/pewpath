@@ -147,11 +147,12 @@ def _drop_hq(hop, hints):
     cloud range or a hint keeps it, and so does a reply time that fits (the probe is within HQ_NEAR_KM of it and the
     reply came in under HQ_RTT_MS: a Redmond hop seen from Seattle is Redmond)."""
     h = hints or _hints.default()
-    q = h.hq.get(hop.get("asn"))
     g = hop.get("geo") or {}
-    if not (q and g.get("lat") is not None and hop.get("geo_src") in (None, "geoip") and g.get("loc_src") not in TRUSTED_SRC):
+    if not (g.get("lat") is not None and hop.get("geo_src") in (None, "geoip") and g.get("loc_src") not in TRUSTED_SRC):
         return
-    if geohint.distance_km(g["lat"], g["lon"], q["lat"], q["lon"]) > q["radius_km"]:
+    q = next((q for q in h.hq_for(hop.get("asn"), hop.get("ip"))
+              if geohint.distance_km(g["lat"], g["lon"], q["lat"], q["lon"]) <= q["radius_km"]), None)
+    if not q:
         return
     place, how = geohint.from_hostname(hop["name"], hints=hints) if hop.get("name") else (None, None)
     if place and not geohint.contradicts(g, place, NAME_OVERRIDE_KM):

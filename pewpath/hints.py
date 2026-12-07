@@ -76,7 +76,7 @@ class Hints:
 
     def __init__(self):
         self.edge_asns, self.anycast_asns, self.asn_places = set(), set(), {}
-        self.hq = {}   # ASN -> {city, cc, lat, lon, radius_km}: where the network is registered, a GeoIP default, not a host's place
+        self.hq = {}   # ASN -> tuple of {city, cc, lat, lon, radius_km}: where the network is registered, a GeoIP default, not a host's place
         self.own_datacenter_asns = set()   # networks big enough that their hosts sit in their own datacenters
         self.prefixes = []        # [(cidr, place, label)]: the caller builds its own lookup from these
         self.rules = []           # [(compiled, spec)]
@@ -103,6 +103,26 @@ class Hints:
                 self.errors.append(f"{path}: {e}")
         return self
 
+    def _hq(self, spec, where):
+        """The `hq` of an asn or sites entry (one place or a list) -> tuple of places with radius_km; bad ones are errors."""
+        out = []
+        for q in ([spec] if isinstance(spec, dict) else spec or ()):
+            p = _place(q) if isinstance(q, dict) else None
+            if not p:
+                self.errors.append(f"{where}: hq: unknown city {q!r} (give lat/lon)")
+                continue
+            try:
+                km = float(q.get("radius_km", HQ_KM))
+            except (TypeError, ValueError):
+                km = HQ_KM
+            out.append(dict(p, radius_km=km))
+        return tuple(out)
+
+    def hq_for(self, asn, ip):
+        """The headquarters places GeoIP may answer instead of a router of this network: its asn entry's, plus those of a sites rule covering it."""
+        rule = self.sites_for(asn, ip)
+        return tuple(self.hq.get(asn, ())) + (rule["hq"] if rule else ())
+
     def _site_rule(self, spec):
         asns, nets, places = set(), [], []
         for a in spec.get("asn") or ():
@@ -127,7 +147,8 @@ class Hints:
                 self.errors.append(f"sites: unknown city {c!r} (give lat/lon)")
         if (asns or nets) and places:
             self.sites.append({"asns": frozenset(asns), "nets": tuple(nets), "places": tuple(places),
-                               "note": str(spec.get("note") or "network sites (hints)").split(":")[0][:80]})
+                               "note": str(spec.get("note") or "network sites (hints)").split(":")[0][:80],
+                               "hq": self._hq(spec.get("hq"), "sites")})
         elif spec:
             self.errors.append("sites: a rule needs asn or prefix, and cities")
 
@@ -158,17 +179,9 @@ class Hints:
                 self.anycast_asns.add(n)
             if spec.get("own_datacenter"):
                 self.own_datacenter_asns.add(n)
-            hq = spec.get("hq")
+            hq = self._hq(spec.get("hq"), f"asn {asn}")
             if hq:
-                q = _place(hq)
-                if q:
-                    try:
-                        km = float(hq.get("radius_km", HQ_KM))
-                    except (TypeError, ValueError):
-                        km = HQ_KM
-                    self.hq[n] = dict(q, radius_km=km)
-                else:
-                    self.errors.append(f"asn {asn}: hq: unknown city {hq.get('city')!r} (give lat/lon)")
+                self.hq[n] = hq
             p = _place(spec)
             if p:
                 if spec.get("note"):

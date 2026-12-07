@@ -43,6 +43,7 @@
       "note": "Bell Canada interconnect cities: AS577, AS6539 and Bell's ARIN blocks (64.228.0.0/14, 142.112.0.0/12; ARIN RDAP, Bell Canada, 160 Elgin Street Ottawa, retrieved 2026-12-06) have no site codes in router names and GeoIP gives the registrant's Ottawa. Candidates are only the cities where PeeringDB (retrieved 2026-12-06) lists Bell: AS577 net 1550 facilities Equinix Ashburn, Equinix Chicago, Equinix NY9 New York, Digital Realty SEA10 Seattle; AS6539 net 226 facility Cologix MTL11 Montreal. Toronto is added as the one other Canadian metro: Bell/BACOM router names in traceroutes carry Toronto site codes, though PeeringDB lists no Toronto facility for Bell. Each city stands for its metro area",
       "asn": [577, 6539],
       "prefix": ["64.228.0.0/14", "142.112.0.0/12"],
+      "hq": [{"city": "Ottawa", "cc": "CA"}, {"city": "Montreal", "cc": "CA"}],
       "cities": [{"city": "Toronto", "cc": "CA"}, {"city": "Montreal", "cc": "CA"}, {"city": "Ashburn", "cc": "US"}, {"city": "Chicago", "cc": "US"},
                  {"city": "New York", "cc": "US"}, {"city": "Seattle", "cc": "US"}]
     }

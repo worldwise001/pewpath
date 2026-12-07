@@ -56,12 +56,14 @@ class HintsTest(unittest.TestCase):
 class HeadquartersRuleTest(unittest.TestCase):
     def test_shipped_and_bad_entries(self):
         h = hints.default()
-        self.assertEqual((h.hq[8075]["city"], h.hq[8075]["radius_km"]), ("Redmond", 50))
-        self.assertEqual(h.hq[15169]["city"], "Mountain View")
+        self.assertEqual((h.hq[8075][0]["city"], h.hq[8075][0]["radius_km"]), ("Redmond", 50))
+        self.assertEqual(h.hq[15169][0]["city"], "Mountain View")
+        self.assertEqual([q["city"] for q in h.hq_for(577, None)], ["Ottawa", "Montreal"])   # a sites rule's, by ASN
+        self.assertEqual(len(h.hq_for(None, "198.51.100.1")), 0)
         bad = hints.Hints()
         bad.merge({"asn": {"64500": {"hq": {"city": "Nowhereville"}}, "64501": {"hq": {"city": "Toronto", "cc": "CA", "radius_km": 20}}}})
         self.assertEqual(len(bad.errors), 1)
-        self.assertEqual(bad.hq[64501]["radius_km"], 20)
+        self.assertEqual(bad.hq[64501][0]["radius_km"], 20)
 
 
 class StatelessTest(unittest.TestCase):
@@ -387,3 +389,40 @@ class SitesTest(unittest.TestCase):
         # a candidate within range and nearest the path wins: 90 ms from Toronto, previous hop in Chicago
         f = pewpath.place({"asn": 577, "geo": geo, "home": toronto, "rtt": 90.0, "route": [-87.6, 41.9]}, hints=h)
         self.assertEqual((f["value"]["city"], f["value"]["via"]), ("Chicago", "asn"))
+
+
+class BellHeadquartersTest(unittest.TestCase):
+    """Bell's GeoIP fixes at Ottawa (registrant) and Montreal (BCE headquarters) are defaults, not router places."""
+    TORONTO = [-79.38, 43.65]
+    OTTAWA = {"lat": 45.42, "lon": -75.70, "radius": 20, "city": "Ottawa", "cc": "CA", "loc_src": "geoip"}
+    MONTREAL = {"lat": 45.50, "lon": -73.57, "radius": 20, "city": "Montreal", "cc": "CA", "loc_src": "geoip"}
+
+    def test_ottawa_and_montreal_fixes_are_dropped(self):
+        h = pewpath.load()
+        for geo in (self.OTTAWA, self.MONTREAL):
+            for ev in ({"asn": 577}, {"asn": None, "ip": "142.113.0.2"}):   # by ASN, and by prefix for an unannounced block
+                f = pewpath.place(dict(ev, geo=dict(geo), home=self.TORONTO, rtt=4.6, route=self.TORONTO), hints=h)
+                self.assertEqual((f["value"]["via"], f["value"]["city"]), ("asn", "Toronto"))   # the sites rule decides
+        # the hop functions drop the fix itself: geo_src hq, the fix kept in geo_rejected
+        from pewpath import hops as _hops
+        for geo in (self.OTTAWA, self.MONTREAL):
+            hop = {"asn": 577, "ip": "203.0.113.5", "name": "", "geo": dict(geo)}
+            _hops.refine_hop_geo(hop, h)
+            self.assertEqual((hop["geo_src"], hop["geo_rejected"]["city"], hop["geo"]), ("hq", geo["city"], None))
+
+    def test_a_hop_that_needs_montreal_is_still_placed_there(self):
+        f = pewpath.place({"asn": 577, "geo": dict(self.MONTREAL), "home": self.TORONTO, "rtt": 20.0, "route": [-73.57, 45.5]})
+        self.assertEqual((f["value"]["via"], f["value"]["city"]), ("asn", "Montreal"))
+
+    def test_a_named_montreal_or_ottawa_router_is_kept(self):
+        for name, city in (("agg1.montreal.bell.example.net", "Montreal"), ("agg1.ottawa.bell.example.net", "Ottawa")):
+            geo = self.MONTREAL if city == "Montreal" else self.OTTAWA
+            f = pewpath.place({"asn": 577, "name": name, "geo": dict(geo), "home": self.TORONTO, "rtt": 8.0})
+            self.assertEqual((f["value"]["via"], f["value"]["city"]), ("name", city), name)
+
+    def test_other_cities_for_bell_are_left_alone(self):
+        from pewpath import hops as _hops
+        chicago = {"lat": 41.88, "lon": -87.63, "radius": 20, "city": "Chicago", "cc": "US", "loc_src": "geoip"}
+        hop = {"asn": 577, "name": "", "geo": chicago}
+        _hops.refine_hop_geo(hop, pewpath.load())
+        self.assertNotEqual(hop["geo_src"], "hq")

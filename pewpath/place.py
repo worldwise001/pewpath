@@ -73,7 +73,7 @@ def _place(e, h):
     g0 = dict(e["geo"]) if e.get("geo") else None
     if placement.anycast_asn(e.get("asn"), h) and (g0 or {}).get("loc_src") not in _hops.TRUSTED_SRC and not (g0 or {}).get("anycast"):
         g0 = dict(g0 or {}, anycast=True)   # anycast by its network: an exchange or a name still places it, as for a flagged record
-    hop = {"name": e.get("name") or None, "asn": e.get("asn"), "geo": g0, "home": e.get("home"), "rtt": e.get("rtt")}
+    hop = {"name": e.get("name") or None, "asn": e.get("asn"), "geo": g0, "ip": e.get("ip"), "home": e.get("home"), "rtt": e.get("rtt")}
     if e.get("ix"):
         hop["ix"] = e["ix"]
     _hops.refine_hop_geo(hop, h)   # exchange, name, Kansas and 0,0 rules; sets geo_src and geo_conf
