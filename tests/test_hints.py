@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import tempfile
@@ -181,6 +182,59 @@ class SitesTest(unittest.TestCase):
         self.assertEqual(cities(74.0, 80.0, 90.0)[0], "Montreal")
         # and a quick reply never makes an earlier, quicker hop slower
         self.assertEqual(cities(3.0, 8.0, 74.0)[:2], ["Toronto", "Toronto"])
+
+    def chain(self, h, rtts, asns=None, home=(-79.38, 43.65)):
+        """Cities of a path: a home router answering in 4.6 ms, then one hop per reply time (documentation addresses)."""
+        ottawa = {"lat": 45.42, "lon": -75.7, "radius": 20, "city": "Ottawa", "cc": "CA"}
+        hops = [{"ttl": 1, "ip": "198.51.100.1", "rtt": 4.6, "asn": 64999, "name": "", "private": False,
+                 "geo": {"lat": 43.65, "lon": -79.38, "radius": 20, "city": "Toronto", "cc": "CA"}}]
+        for i, r in enumerate(rtts):
+            hops.append({"ttl": i + 2, "ip": f"203.0.113.{i + 7}", "rtt": r, "asn": (asns or {}).get(i, 64500), "name": "",
+                         "private": False, "geo": dict(ottawa)})
+        out = pewpath.place_path(hops, home=list(home), hints=h)["hops"]
+        return [c["place"]["value"]["city"] for i, c in enumerate(out) if i and hops[i]["asn"] == 64500]
+
+    def test_the_users_pattern_of_slow_and_quick_replies_stays_in_the_home_metro(self):
+        self.assertEqual(self.chain(self.hints(), [74.0, 10.0, 78.0, 8.0]), ["Toronto"] * 4)
+
+    def test_a_real_chain_switches_once_from_the_home_metro_to_the_farther_one(self):
+        cities = self.chain(self.hints(), [5.0, 6.0, 12.0, 14.0, 16.0])
+        self.assertEqual(cities, ["Toronto", "Toronto", "Toronto", "Montreal", "Montreal"])
+        self.assertEqual(sum(a != b for a, b in itertools.pairwise(cities)), 1)
+
+    def test_two_stretches_of_one_network_apart_decide_independently(self):
+        h = self.hints()
+        # a different network (AS64501) sits between them; the first stretch is quick, the second is genuinely far
+        cities = self.chain(h, [5.0, 6.0, 30.0, 40.0, 45.0], asns={2: 64501})
+        self.assertEqual(cities, ["Toronto", "Toronto", "Montreal", "Montreal"])
+        # both quick: both stay home, the different network's slow reply being no distance
+        self.assertEqual(self.chain(h, [5.0, 6.0, 80.0, 8.0, 9.0], asns={2: 64501}), ["Toronto"] * 4)
+
+    def test_a_geoip_fix_back_in_the_home_metro_does_not_pull_a_far_stretch_home(self):
+        h = self.hints()
+        toronto = {"lat": 43.65, "lon": -79.38, "radius": 20, "city": "Toronto", "cc": "CA"}
+        ottawa = {"lat": 45.42, "lon": -75.7, "radius": 20, "city": "Ottawa", "cc": "CA"}
+        rows = [(2, 5.0, ottawa), (3, 21.0, ottawa), (4, 22.0, toronto), (5, 25.0, ottawa)]
+        hops = [{"ttl": t, "ip": f"203.0.113.{t + 6}", "rtt": r, "asn": 64500, "name": "", "private": False, "geo": dict(g)} for t, r, g in rows]
+        out = pewpath.place_path(hops, home=[-79.38, 43.65], hints=h)["hops"]
+        # the 22 ms hop's GeoIP fix says Toronto, but the stretch has left it: a fix agrees with a site only inside the stretch's choice
+        self.assertEqual([c["place"]["value"]["city"] for c in out], ["Toronto", "Montreal", "Montreal", "Montreal"])
+
+    def test_no_path_ever_alternates_between_cities(self):
+        import random
+        h = self.hints()
+        rng = random.Random(7)
+        for _ in range(300):
+            n = rng.randint(2, 7)
+            rtts = [round(rng.choice([2.0, 5.0, 9.0, 11.0, 13.0, 20.0, 40.0, 75.0, rng.uniform(1, 120)]), 1) for _ in range(n)]
+            cities = self.chain(h, rtts)
+            seen = []
+            for c in cities:
+                if not seen or seen[-1] != c:
+                    seen.append(c)
+            self.assertEqual(len(seen), len(set(seen)), f"{rtts} -> {cities}")   # no city is left and then returned to
+            if "Toronto" in seen:
+                self.assertEqual(seen.index("Toronto"), 0, f"{rtts} -> {cities}")   # home first, never back to it
 
     def test_a_geoip_fix_in_a_candidates_metro_agrees_with_the_site(self):
         h = self.hints()

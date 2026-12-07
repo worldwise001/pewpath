@@ -182,13 +182,6 @@ def _from_sites(e, g, h, home, rtt):
 
     def dist(a, p):
         return placement.distance_km(a, [p["lon"], p["lat"]])
-    if g and g.get("lat") is not None and (g.get("radius") or 0) < 500:   # a fix in a candidate's metro agrees with it
-        fix = [g["lon"], g["lat"]]
-        inside = [p for p in fits if dist(fix, p) <= p["metro_km"]]
-        if inside:
-            at = min(inside, key=lambda p: dist(fix, p))
-            return ("asn", [at["lon"], at["lat"]], at["city"], at["cc"], "medium",
-                    f"{rule['note']}: GeoIP fix in the {at['city']} metro agrees with a listed site", None)
     if home and rtt is not None:
         near = [p for p in fits if dist(home, p) <= p["metro_km"]]
         far = [p for p in fits if dist(home, p) > p["metro_km"]]
@@ -204,6 +197,13 @@ def _from_sites(e, g, h, home, rtt):
         if prev and firm:   # the path only moves outward from home
             floor = placement.distance_km(home, prev) - 100
             fits = [p for p in fits if dist(home, p) >= floor] or fits
+    if g and g.get("lat") is not None and (g.get("radius") or 0) < 500:   # a fix in a candidate's metro agrees with it
+        fix = [g["lon"], g["lat"]]
+        inside = [p for p in fits if dist(fix, p) <= p["metro_km"]]
+        if inside:
+            at = min(inside, key=lambda p: dist(fix, p))
+            return ("asn", [at["lon"], at["lat"]], at["city"], at["cc"], "medium",
+                    f"{rule['note']}: GeoIP fix in the {at['city']} metro agrees with a listed site", None)
     best = min(fits, key=lambda p: dist(anchor, p))
     return ("asn", [best["lon"], best["lat"]], best["city"], best["cc"], "low",
             f"{rule['note']}: nearest of {len(rule['places'])} sites to {label} ({best['city']})", None)
