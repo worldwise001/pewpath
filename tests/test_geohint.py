@@ -111,8 +111,9 @@ class IcaoTest(unittest.TestCase):
                            ("ams", "EHAM"), ("mad", "LEMD"), ("fco", "LIRF"), ("nrt", "RJAA"), ("hkg", "VHHH"),
                            ("sin", "WSSS"), ("syd", "YSSY"), ("anc", "PANC"), ("gru", "SBGR")):
             self.assertEqual(geohint.airport_icao(None, iata), icao)
+        self.assertEqual(geohint.airport_icao("US", "pao"), "KPAO")   # no scheduled service, still an airport
         self.assertIsNone(geohint.airport_icao("US", "nyc"))   # a metro code, not an airport
-        self.assertIsNone(geohint.airport_icao("CA", "abc"))
+        self.assertIsNone(geohint.airport_icao("CA", "zzz"))
 
     def test_world_icao_tokens_need_the_country_to_agree(self):
         place, how = from_hostname("egll-core1.example.net", "GB")
