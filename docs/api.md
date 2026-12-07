@@ -38,7 +38,7 @@ Evidence is used in this order, strongest first:
 4. The one site of a single-site network from the hints, when GeoIP has no city.
 5. The nearest of a network's candidate cities from a [`sites` hint](hints-format.md#sites). It outranks every GeoIP fix, trusted votes included, but not a hint or cloud range the record carries. With no candidate in ping range, the previous hop, else unplaced.
 6. Anycast or a CDN edge: no place of its own, or the PoP that serves you when you pass it.
-7. `route`, when the GeoIP answer is vague or ruled out. This includes a plain GeoIP fix at a provider's headquarters (an [`hq` hint](hints-format.md#asn)), which `place_path` drops first.
+7. `route`, when the GeoIP answer is vague or ruled out. A plain GeoIP fix at a provider's headquarters (an [`hq` hint](hints-format.md#asn)) counts as ruled out.
 8. GeoIP at city level. Confidence is `"low"` unless the name or several databases confirm it.
 9. Unplaced.
 
@@ -92,7 +92,7 @@ Unknown keys are ignored. Entries without a `weight` behave as before: databases
 
 The hop dicts are described in the [usage guide](usage.md#place-a-whole-trace).
 
-**Database shrugs.** GeoIP databases drop a block they cannot place on Kansas City or the middle of the US. For a big provider (an `own_datacenter` network or one in the provider ASN table), such a fix is not used: the address is unplaced, or goes to `route`, and a hop gets `geo_src` `"kansas"` with the old fix in `geo_rejected`. A fix within half a degree of 0,0 is treated the same way for any network (`geo_src` `"null"`). A plain GeoIP fix at the headquarters an [`hq` hint](hints-format.md#asn) lists for the network (Redmond for Microsoft, Mountain View for Google) is dropped too, with `geo_src` `"hq"` and the fix in `geo_rejected`, unless a router name that agrees, an exchange, a cloud range or a hint placed it, or a reply under 15 ms measured within 300 km of the headquarters says it is really there. A place that a name, an exchange, a cloud range or a hint chose is kept.
+**Database shrugs.** GeoIP databases drop a block they cannot place on Kansas City or the middle of the US. For a big provider (an `own_datacenter` network or one in the provider ASN table), such a fix is not used: the address is unplaced, or goes to `route`, and a hop gets `geo_src` `"kansas"` with the old fix in `geo_rejected`. A fix within half a degree of 0,0 is treated the same way for any network (`geo_src` `"null"`). A plain GeoIP fix at the headquarters an [`hq` hint](hints-format.md#asn) lists for the network (Redmond for Microsoft, Mountain View for Google) is dropped too, with `geo_src` `"hq"` and the fix in `geo_rejected`. A reply under 15 ms, measured within 300 km of the headquarters, keeps it: the address really is there. A place that a name, an exchange, a cloud range or a hint chose is kept.
 
 **Networks with their own datacenters.** A host of a network marked `own_datacenter` in the [hints](hints-format.md#asn) answers from inside that network's datacenters, so `route` is only the nearest hop before it. `place` still uses it, at low confidence, and `how` says so.
 
@@ -128,7 +128,12 @@ Arguments: [Describe an address](describe-ip.md). Evidence, confidence and `valu
 
 Loading your own file: [Custom hints](hints.md). File format and the `Hints` attributes: [Hints file format](hints-format.md).
 
-Beside the attributes, two methods answer for one address: `Hints.sites_for(asn, ip)` is the first [`sites` rule](hints-format.md#sites) that covers an ASN or an address (a dict, or `None`), and `Hints.hq_for(asn, ip)` returns a tuple of every headquarters place whose GeoIP answer is not used for that address: the network's own `hq` entries plus those of a `sites` rule that covers it (each `{city, cc, lat, lon, radius_km}`; empty when none). `Hints.hq` maps an ASN to its places.
+Two methods answer for one address:
+
+- `Hints.sites_for(asn, ip)` returns the first [`sites` rule](hints-format.md#sites) that covers the ASN or the address, as a dict, or `None`.
+- `Hints.hq_for(asn, ip)` returns a tuple of the headquarters places whose GeoIP answer is not used for that address: the network's own `hq` entries, then those of a `sites` rule that covers it. Each is `{city, cc, lat, lon, radius_km}`. The tuple is empty when there are none.
+
+`Hints.hq` maps an ASN to its headquarters places.
 
 ## Datasets
 
