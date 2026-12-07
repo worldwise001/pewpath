@@ -36,7 +36,7 @@ Evidence is used in this order, strongest first:
 2. The exchange whose peering LAN holds the address.
 3. A site, airport or city code in its name.
 4. The one site of a single-site network from the hints, when GeoIP has no city.
-5. The nearest of a network's candidate cities from a [`sites` hint](hints-format.md#sites), unless a trusted weighted vote or a hint or cloud range placed it. This can replace plain GeoIP.
+5. The nearest of a network's candidate cities from a [`sites` hint](hints-format.md#sites). It outranks every GeoIP fix, trusted votes included, but not a hint or cloud range the record carries. With no candidate in ping range, the previous hop, else unplaced.
 6. Anycast or a CDN edge: no place of its own, or the PoP that serves you when you pass it.
 7. `route`, when the GeoIP answer is vague or ruled out.
 8. GeoIP at city level. Confidence is `"low"` unless the name or several databases confirm it.

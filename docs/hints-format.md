@@ -61,15 +61,15 @@ A rule needs `asn` or `prefix`, and `cities`. A bad entry is skipped and recorde
 }
 ```
 
-`place` and `place_path` use a rule only when nothing better placed the address: not when a name, an exchange, a hint, a cloud range or one trusted [weighted vote](api.md#geo_votes-entries) did, nor for a network that has a single site above. It does replace a plain GeoIP fix. Then:
+A `sites` rule says that GeoIP is no guide for this network, such as a registry address or a head office. `place` and `place_path` apply it to every address it covers, and it outranks every GeoIP fix, even a trusted [weighted vote](api.md#geo_votes-entries). A name, an exchange, a hint or cloud range that placed the record, and the one site of a single-site network above (when GeoIP knows only the country) beat it. Then:
 
-1. A candidate that a round trip from `home` cannot reach (the usual speed-of-light check) is dropped.
+1. A candidate that a round trip from `home` cannot reach is dropped. The bound is strict: no slack and no fix radius, because a candidate is a known city.
 2. Of the rest, the one nearest the previous placed hop wins. `place_path` supplies that hop. For one address, `place` uses the `route` evidence. With neither, the nearest to `home` wins.
-3. With no `home` and no previous hop there is nothing to choose by, and no feasible candidate means no choice either. In both cases the rule changes nothing and the address is judged as if the rule were absent.
+3. When no candidate is within ping range, or there is nothing to choose by (no previous hop and no `home`), pewpath does not fall back to the record's own address. With a previous hop the address is placed there, `via` `"traceroute"`, confidence `"low"`. With none it is unplaced.
 
-The result has `via` `"asn"`, confidence `"low"` and a `how` such as `Example Telecom: nearest of 3 sites to previous hop (Montreal)` (`to home` when `home` chose). `place` also reads the evidence key `ip` here, for `prefix` rules; `place_path` passes each hop's `ip`.
+A chosen site has `via` `"asn"`, confidence `"low"` and a `how` such as `Example Telecom: nearest of 3 sites to previous hop (Montreal)` (`to home` when `home` chose). When no site is chosen, `how` starts with `Example Telecom: no known site within ping range` (then `placed at best prior hop`) or `Example Telecom: no path to choose a site by` (then `country only: not drawn`). `place` reads the evidence key `ip` for `prefix` rules; `place_path` passes each hop's `ip`.
 
-A rule appears in `Hints.sites`, a tuple. `Hints.sites_for(asn, ip)` returns the first rule that covers an ASN or an address, or `None`. When two files list rules, the first match in file order wins, packaged rules first.
+A rule appears in `Hints.sites`, a tuple. `Hints.sites_for(asn, ip)` returns the first rule that covers an ASN or an address, or `None`. When two files list rules, the first match in file order wins, packaged rules first. The packaged file has one rule, for Bell Canada (AS577 and AS6539 and Bell's ARIN blocks), with only the interconnect cities that PeeringDB lists for those networks: Montreal, Ashburn, Chicago, New York and Seattle.
 
 ## `provider`, `mobile` and `ptr`
 
