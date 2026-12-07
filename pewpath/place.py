@@ -116,6 +116,8 @@ def _place(e, h):
                  "low" if hop.get("geo_notes") else conf)   # a ruled-out fix is still named; one trusted vote is not "other databases"
     if first:
         how.insert(0, first)
+    if not how:
+        how.append(f"record placed by {via}")   # a record source nothing here names: still say who placed it
     if via == "geoip" and conf == "medium" and hop.get("geo_notes"):
         how.extend(hop["geo_notes"])   # which weighted source decided, and what it outweighed
     if src in _SHRUG:
@@ -125,7 +127,7 @@ def _place(e, h):
     if (at is not None and via not in ("pop", "traceroute") and not v["ping_bad"] and home
             and placement.ping_rules_out(home, at, rtt, rec.get("radius"))):
         # whoever placed the record (a cloud range, a hint, a name, a registry), the round trip still bounds it
-        how = [first or how[0], f"{rtt:g} ms ping rules that out"]
+        how = [first or (how[0] if how else f"record placed by {via}"), f"{rtt:g} ms ping rules that out"]
         if route:
             return _fact("traceroute", list(route), "low", how + ["placed at best prior hop"], ping_bad=True, approx=at, rejected=g), hop
         return _fact("unplaced", None, "low", how, ping_bad=True, approx=at, rejected=g), hop
@@ -197,7 +199,9 @@ def place_path(hops, home=None, hints=None):
                        and geohint.distance_km(now["at"][1], now["at"][0], c["geo"]["lat"], c["geo"]["lon"]) > 50)   # it moved
         if renamed:
             ev["geo"] = None   # the saved place came from the name, so the name decides again; it is not GeoIP evidence
-        if c.get("geo_src") and not renamed:   # a name or an exchange chose this place in an earlier run and the first record is gone
+        saved = c.get("geo") or {}
+        # a name or an exchange chose this place in an earlier run and the first record is gone
+        if c.get("geo_src") and not renamed and saved.get("lat") is not None and saved.get("lon") is not None:
             fact = _fact("ix" if c["geo_src"] == "ix" else "name", [c["geo"]["lon"], c["geo"]["lat"]], "high",
                          [f"IX: {(c.get('ix') or {}).get('name') or 'peering LAN'}" if c["geo_src"] == "ix"
                            else f"name: {c['geo'].get('city') or '?'} ({c['geo_src']})"], city=c["geo"].get("city"), cc=c["geo"].get("cc"),

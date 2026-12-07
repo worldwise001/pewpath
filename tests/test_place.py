@@ -338,3 +338,32 @@ class WeightedVotesTest(unittest.TestCase):
     def test_a_resold_block_stays_low(self):
         f = pewpath.place({"asn": 64999, "ip": "198.51.100.7", "geo": dict(PARIS, asn=64500, geo_votes=[LIVE])})
         self.assertEqual(f["confidence"], "low")
+
+
+class NeverRaisesTest(unittest.TestCase):
+    """A ping that rules out a place whose record carries no readable source label used to raise IndexError."""
+
+    def test_an_unlabelled_record_ruled_out_by_a_ping_is_unplaced_with_a_reason(self):
+        ev = dict(geo={"lat": 48.85, "lon": 2.35, "loc_src": "weird"}, rtt=0.5, home=TORONTO, ip="198.51.100.7")
+        f = pewpath.place(ev)
+        self.assertIsNone(f["value"]["at"])
+        self.assertEqual(f["how"], ["record placed by weird", "0.5 ms ping rules that out"])
+        g = pewpath.place(dict(ev, route=[-75.7, 45.4]))
+        self.assertEqual((g["value"]["via"], g["value"]["at"]), ("traceroute", [-75.7, 45.4]))
+        hop = pewpath.place_path([dict(ev, ttl=1)], home=TORONTO)["hops"][0]
+        self.assertTrue(hop["place"]["how"])
+
+    def test_combinations_of_hop_fields_never_raise(self):
+        import itertools
+        geos = [None, {}, {"cc": "FR"}, {"lat": 48.85, "lon": 2.35}, dict(PARIS), dict(PARIS, loc_src="registry"),
+                dict(PARIS, loc_src="hint"), dict(PARIS, loc_src="weird"), dict(PARIS, edge=True), dict(PARIS, anycast=True),
+                dict(PARIS, cdn="x"), dict(PARIS, geo_votes=[dict(LIVE)]), dict(PARIS, geo_votes=[{"lat": 48.85, "lon": 2.35}])]
+        for g, name, asn, rtt, src in itertools.product(geos, (None, "core1.fra1.example.net"), (None, 64500, 15169, 13335),
+                                                       (None, 0.5, 2.0, 80.0), (None, "geoip", "name", "ix")):
+            hop = {"ttl": 1, "ip": "198.51.100.7", "geo": g, "name": name, "asn": asn, "rtt": rtt}
+            if src:
+                hop["geo_src"] = src
+            with self.subTest(hop=hop):
+                self.assertTrue(pewpath.place(dict(hop, home=TORONTO))["how"])
+                pewpath.place_path([hop], home=TORONTO)
+                pewpath.place_path([hop, dict(hop, ttl=2)], home=None)
