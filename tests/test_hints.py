@@ -127,15 +127,22 @@ class SitesTest(unittest.TestCase):
         # the hop answers in 3 ms from Toronto: Montreal (500 km) and Chicago cannot be it, even though the previous hop is nearer Montreal
         f = self.place(h, route=[-73.57, 45.5], home=[-79.38, 43.65], rtt=3.0)
         self.assertEqual(f["value"]["city"], "Toronto")
-        far = self.place(h, home=[-123.1, 49.28], rtt=1.0)   # from Vancouver in 1 ms: nothing fits
-        self.assertTrue(far["value"]["ping_bad"])   # no candidate fits: no choice is made, and the usual ping rule judges the record
+        # from Vancouver in 1 ms nothing fits: the registry record is no fallback, the previous hop is
+        far = self.place(h, home=[-123.1, 49.28], rtt=1.0, route=[-123.0, 49.2])
+        self.assertEqual((far["value"]["via"], far["value"]["at"], far["confidence"]), ("traceroute", [-123.0, 49.2], "low"))
+        self.assertEqual(far["how"], ["Example Net sites: no known site within ping range", "placed at best prior hop"])
+        alone = self.place(h, home=[-123.1, 49.28], rtt=1.0)   # and with no route it stays unplaced
+        self.assertTrue(alone["value"]["unplaced"])
+        self.assertEqual(alone["how"][0], "Example Net sites: no known site within ping range")
 
-    def test_without_a_route_the_nearest_to_home_wins_and_with_neither_nothing_changes(self):
+    def test_without_a_route_the_nearest_to_home_wins_and_with_neither_it_is_unplaced(self):
         h = self.hints()
         self.assertEqual(self.place(h, home=[-87.6, 41.9])["value"]["city"], "Chicago")
-        self.assertEqual(self.place(h)["value"]["city"], "Ottawa")
+        none = self.place(h)
+        self.assertTrue(none["value"]["unplaced"])
+        self.assertEqual(none["how"][0], "Example Net sites: no path to choose a site by")
 
-    def test_by_asn_and_a_name_ix_hint_or_trusted_vote_still_wins(self):
+    def test_by_asn_a_name_ix_or_hint_wins_and_a_trusted_vote_does_not(self):
         h = self.hints()
         self.assertEqual(pewpath.place({"asn": 64500, "route": [-73.57, 45.5]}, hints=h)["value"]["city"], "Montreal")
         self.assertEqual(self.place(h, name="core1.fra1.example.net", route=[-79.38, 43.65])["value"]["city"], "Frankfurt")
@@ -147,7 +154,8 @@ class SitesTest(unittest.TestCase):
         vote = {"source": "Live", "kind": "live", "age": 60, "weight": 1.9, "lat": 45.42, "lon": -75.7, "radius": 10,
                 "city": "Ottawa", "chosen": True}
         g = {"lat": 45.42, "lon": -75.7, "radius": 10, "city": "Ottawa", "cc": "CA", "geo_votes": [vote]}
-        self.assertEqual(self.place(h, geo=g, route=[-79.38, 43.65])["value"]["city"], "Ottawa")
+        # a sites rule says GeoIP is no guide for this network: even a trusted live vote does not outrank it
+        self.assertEqual(self.place(h, geo=g, route=[-79.38, 43.65])["value"]["city"], "Toronto")
 
     def test_place_path_uses_the_previous_placed_hop(self):
         h = self.hints()

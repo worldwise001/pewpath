@@ -90,6 +90,12 @@ def _place(e, h):
                       site.get("note", "network's only site (hints)"), None)
     if not chosen:
         chosen = _from_sites(e, g, h, home, rtt)
+        if chosen and chosen[0] == "nosite":   # no listed site is within ping range: the registry address is no fallback
+            said = chosen[5]
+            prev = e.get("prev") or e.get("route")
+            if prev:
+                return _fact("traceroute", list(prev), "low", [said, "placed at best prior hop"]), hop
+            return _fact("unplaced", None, "low", [said, "country only: not drawn"], cc=(g or {}).get("cc"), coarse=True), hop
     if chosen:
         via, at, city, cc, conf, said, rule = chosen
         radius = g.get("radius") if g and via != "asn" else 100
@@ -145,22 +151,25 @@ def _place(e, h):
 
 
 def _from_sites(e, g, h, home, rtt):
-    """A network the hints list candidate cities for (a `sites` rule), placed at the nearest feasible one.
+    """A network the hints list candidate cities for (a `sites` rule): None when no rule applies, else a choice tuple.
 
-    Only when nothing better placed the hop: not for a record a hint or a cloud range placed, nor for one trusted
-    vote. A city a round trip from `home` cannot reach is dropped. The candidate nearest the previous placed hop
-    (`prev`, or `route`) wins, else the one nearest `home`; with neither there is nothing to choose by."""
+    The rule says GeoIP is no guide for this network (a registry address, or an HQ), so it outranks every GeoIP
+    fix, trusted votes included; only a hint or a cloud range that placed the record, a name and an exchange beat
+    it. Candidates a round trip from `home` cannot physically reach (no slack: a candidate is a known
+    city) are dropped; the one nearest the previous placed hop
+    (`prev`, or `route`) wins, else the one nearest `home`. When no candidate is within ping range, or there is no
+    path context to choose by, the answer is "nosite": the caller falls back to the previous hop or to unplaced."""
     rule = h.sites_for(e.get("asn"), e.get("ip"))
-    if not rule or (g or {}).get("loc_src") in _hops.TRUSTED_SRC or ((g or {}).get("lat") is not None and _hops.trusted_vote(
-            g, [v for v in g.get("geo_votes") or () if v.get("lat") is not None])[0]):
+    if not rule or (g or {}).get("loc_src") in _hops.TRUSTED_SRC:
         return None
+    nosite = ("nosite", None, None, None, "low", f"{rule['note']}: no known site within ping range", None)
     prev = e.get("prev") or e.get("route")
     anchor, label = (prev, "previous hop") if prev else (home, "home")
     if not anchor:
-        return None
-    fits = [p for p in rule["places"] if not (home and placement.ping_rules_out(home, [p["lon"], p["lat"]], rtt, 100))]
+        return ("nosite", None, None, None, "low", f"{rule['note']}: no path to choose a site by", None)
+    fits = [p for p in rule["places"] if not (home and placement.ping_rules_out(home, [p["lon"], p["lat"]], rtt, 0, slack=0))]
     if not fits:
-        return None
+        return nosite
     best = min(fits, key=lambda p: placement.distance_km(anchor, [p["lon"], p["lat"]]))
     return ("asn", [best["lon"], best["lat"]], best["city"], best["cc"], "low",
             f"{rule['note']}: nearest of {len(rule['places'])} sites to {label} ({best['city']})", None)
