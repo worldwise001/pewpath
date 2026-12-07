@@ -38,13 +38,13 @@ Evidence is used in this order, strongest first:
 4. The one site of a single-site network from the hints, when GeoIP has no city.
 5. The nearest of a network's candidate cities from a [`sites` hint](hints-format.md#sites). It outranks every GeoIP fix, trusted votes included, but not a hint or cloud range the record carries. With no candidate in ping range, the previous hop, else unplaced.
 6. Anycast or a CDN edge: no place of its own, or the PoP that serves you when you pass it.
-7. `route`, when the GeoIP answer is vague or ruled out.
+7. `route`, when the GeoIP answer is vague or ruled out. This includes a plain GeoIP fix at a provider's headquarters (an [`hq` hint](hints-format.md#asn)), which `place_path` drops first.
 8. GeoIP at city level. Confidence is `"low"` unless the name or several databases confirm it.
 9. Unplaced.
 
 `how` is written once, here, as short labels a panel can show as they are, not sentences. The first says what placed the address (`GeoIP: Paris ±20 km`, `name: Toronto (CLLI code)`, `country only (US)`, or `record placed by <loc_src>` for a record whose `loc_src` pewpath has no name for); the rest say what was ruled out or assumed (`5 ms ping rules out GeoIP`).
 
-Two checks apply throughout. A round trip too short for the distance removes a place, including one a name chose. A database's shrug is never a place: 0,0 and a country centroid for any network, Kansas City or mid-US for a big provider.
+Two checks apply throughout. A round trip too short for the distance removes a place, including one a name chose. A database's shrug is never a place: 0,0 and a country centroid for any network, Kansas City or mid-US for a big provider, and a big provider's headquarters city, which `hq` hints list (see "Database shrugs" below).
 
 `place` returns one fact, `{value, confidence, how}`. `value` has these keys:
 
@@ -61,6 +61,8 @@ Two checks apply throughout. A round trip too short for the distance removes a p
 | `approx` | `[lon, lat]` of the vague or rejected point, for a map that shows unplaced addresses on request. |
 | `rejected` | The `geo` record that was thrown out, when one was. |
 | `rule` | The name rule that matched when `via` is `"name"` (`"IATA code"`, `"ICAO code"`, `"CLLI code"`, `"hint: ..."`). |
+| `probable` | `true` when the place is only the probable metro area of an unannounced address, chosen by a [`sites` hint](hints-format.md#sites). Never a precise city. Otherwise `false`. |
+| `radius_km` | The metro scale of a probable place, in km, else `None`. |
 
 `place_path` returns `{"hops": [...], "path": ...}`. Each hop is a copy of yours with `place` (its fact) plus `geo`, `geo_src` and `geo_conf`, and `geo_notes` when a trusted weighted vote set the confidence. `path` is `None` when no hop has a place, else `{"path": [[lon, lat], ...], "hops": [...], "tail": n}`: the map points in order, the hop summaries at each point (each with the fact's `how`), and how many hops follow the last placed one. Each hop is placed exactly as `place` would place a host with the same evidence. Then the checks that need the rest of the path run: reply times between hops, and a same-network neighbour raising a low confidence. A hop that an earlier run rejected is judged again from its original record.
 
@@ -90,7 +92,7 @@ Unknown keys are ignored. Entries without a `weight` behave as before: databases
 
 The hop dicts are described in the [usage guide](usage.md#place-a-whole-trace).
 
-**Database shrugs.** GeoIP databases drop a block they cannot place on Kansas City or the middle of the US. For a big provider (an `own_datacenter` network or one in the provider ASN table), such a fix is not used: the address is unplaced, or goes to `route`, and a hop gets `geo_src` `"kansas"` with the old fix in `geo_rejected`. A fix within half a degree of 0,0 is treated the same way for any network (`geo_src` `"null"`). A place that a name, an exchange, a cloud range or a hint chose is kept.
+**Database shrugs.** GeoIP databases drop a block they cannot place on Kansas City or the middle of the US. For a big provider (an `own_datacenter` network or one in the provider ASN table), such a fix is not used: the address is unplaced, or goes to `route`, and a hop gets `geo_src` `"kansas"` with the old fix in `geo_rejected`. A fix within half a degree of 0,0 is treated the same way for any network (`geo_src` `"null"`). A plain GeoIP fix at the headquarters an [`hq` hint](hints-format.md#asn) lists for the network (Redmond for Microsoft, Mountain View for Google) is dropped too, with `geo_src` `"hq"` and the fix in `geo_rejected`, unless a router name that agrees, an exchange, a cloud range or a hint placed it, or a reply under 15 ms measured within 300 km of the headquarters says it is really there. A place that a name, an exchange, a cloud range or a hint chose is kept.
 
 **Networks with their own datacenters.** A host of a network marked `own_datacenter` in the [hints](hints-format.md#asn) answers from inside that network's datacenters, so `route` is only the nearest hop before it. `place` still uses it, at low confidence, and `how` says so.
 
@@ -125,6 +127,8 @@ Arguments: [Describe an address](describe-ip.md). Evidence, confidence and `valu
 | `pewpath.hints.default()` | The shared `Hints` built from the packaged file. |
 
 Loading your own file: [Custom hints](hints.md). File format and the `Hints` attributes: [Hints file format](hints-format.md).
+
+Beside the attributes, two methods answer for one address: `Hints.sites_for(asn, ip)` is the first [`sites` rule](hints-format.md#sites) that covers an ASN or an address (a dict, or `None`), and `Hints.hq_for(asn, ip)` returns a tuple of every headquarters place whose GeoIP answer is not used for that address: the network's own `hq` entries plus those of a `sites` rule that covers it (each `{city, cc, lat, lon, radius_km}`; empty when none). `Hints.hq` maps an ASN to its places.
 
 ## Datasets
 

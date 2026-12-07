@@ -23,7 +23,7 @@ When a hostname rule matches, as it does here, `how` is `hint: ` followed by the
 - airport codes (`fra1`, `lax1`), and four-letter ICAO airport codes (`kord`, `cyyz`, `egll`), which count only when the GeoIP country agrees. The airports are those of the cities in the built-in gazetteer, whose codes come from the OurAirports table (public domain, every airport with both an IATA and an ICAO code)
 - CLLI codes, the city codes North American carriers use (`sttlwa01`)
 - city names (`frankfurt`), and a city name with a device role glued on (`ashburnbk`, `londonbb`, `chicagocr`): the city must be a whole gazetteer name of five or more letters and the rest a known role such as `bk`, `bb`, `cr`, `gw` or `core`
-- vendor naming schemes listed in the packaged `hints.json` (Hurricane Electric, AWS, Google, Akamai, GitHub, Tailscale, Apple, Arelion, Hetzner, CDN77)
+- vendor naming schemes listed in the packaged `hints.json` (Hurricane Electric, AWS, Google, Akamai, GitHub, Tailscale, Apple, Arelion, Hetzner, CDN77, Microsoft's `ntwk.msn.net` backbone, Bell's border routers). The gazetteer also knows metro codes such as `ymq` (Montreal)
 
 To add your own naming schemes, see [Custom hints](hints.md). In a rule's `note`, write a short rule name before any example, because the part before the colon is what `how` shows.
 
