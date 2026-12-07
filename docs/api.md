@@ -20,7 +20,7 @@ One function for a remote host and for a router on a traceroute: both are an add
 
 | Key | What to pass |
 | --- | --- |
-| `geo` | The GeoIP or hint record: `lat`, `lon`, `radius` (km), `city`, `cc`, and optionally `loc_src`, `anycast`, `cdn`, `edge`, `geo_votes`, `asn`. |
+| `geo` | The GeoIP or hint record: `lat`, `lon`, `radius` (km), `city`, `cc`, and optionally `loc_src`, `anycast`, `cdn`, `edge`, `geo_votes`, `asn`. See [`geo_votes`](#geo_votes-entries). |
 | `asn` | Origin ASN of the address. |
 | `name` | Its reverse-DNS name. |
 | `ix` | `{name, city, country}` when the address is on an exchange's peering LAN. |
@@ -63,6 +63,21 @@ Two checks apply throughout. A round trip too short for the distance removes a p
 `place_path` returns `{"hops": [...], "path": ...}`. Each hop is a copy of yours with `place` (its fact) plus `geo`, `geo_src` and `geo_conf`. `path` is `None` when no hop has a place, else `{"path": [[lon, lat], ...], "hops": [...], "tail": n}`: the map points in order, the hop summaries at each point (each with the fact's `how`), and how many hops follow the last placed one. Each hop is placed exactly as `place` would place a host with the same evidence. Then the checks that need the rest of the path run: reply times between hops, and a same-network neighbour raising a low confidence. A hop that an earlier run rejected is judged again from its original record.
 
 A router of an anycast network that only GeoIP places is not a point on the path, because `place` gives such an address no place of its own. A name or an exchange still places it.
+
+### `geo_votes` entries
+
+Each entry in `geo["geo_votes"]` is one source's fix: `lat` and `lon` as before, plus optional keys:
+
+| Key | Meaning |
+| --- | --- |
+| `source` | A name for the source, shown in `how`. pewpath never reads its meaning. |
+| `kind` | `"live"`, `"cached-live"`, `"file"` or `"rule"`. Shown in `how`. |
+| `age` | Seconds since the answer or the file was made, or `null`. Shown in `how`. |
+| `weight` | How much you trust it, a number where higher is more trusted. |
+| `radius`, `city`, `cc` | The fix's radius in km, city and country. |
+| `chosen` | `true` for the vote that set `geo` itself. |
+
+Unknown keys are ignored. Entries without a `weight` behave as before: databases that agree within 300 km give `"medium"`, otherwise `"low"`. pewpath is vendor-neutral. It uses only your weight, kind and age, never a source name.
 
 ## Paths
 

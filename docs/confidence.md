@@ -16,14 +16,17 @@ A caller that draws the path should show `"low"` hops less firmly than `"high"` 
 
 ## Getting from low to medium
 
-There are two ways a plain GeoIP fix becomes `"medium"`:
+There are three ways a plain GeoIP fix becomes `"medium"`:
 
 - **Several databases agree.** Look the address up in more than one GeoIP database and put one `{lat, lon}` per database in `geo["geo_votes"]`. If they agree within 300 km, the hop is `"medium"`. Databases often copy the same registry data, so this is weaker than a name.
+- **One trusted, tight, fresh fix.** Give each vote a `weight` (see [the API](api.md#geo_votes-entries)). When the chosen vote, or else the heaviest, has a weight of at least 1.5, is city-level (a radius of 100 km or less, or no radius but a city) and sits where the record's own point is, plain GeoIP is `"medium"` on its own. Lower-weight votes that disagree with it by more than 300 km are listed in `how` (`IPinfo API (live, 2h): 20 km, trusted source` and `Old database (file, 463d) disagrees by 1,095 km, ignored`) and do not lower it.
 - **A hop of the same network is near.** `place_path` raises a `"low"` hop to `"medium"` when a `"medium"` or `"high"` hop of the same ASN is within 300 km.
+
+A name, an airport or CLLI code, a hint, a cloud range or an exchange still beats all of this. A round trip that is too fast still rules the place out. A Kansas City or 0,0 guess is still dropped.
 
 Two things keep a hop at `"low"` even with votes:
 
-- The databases are spread over more than 300 km.
+- The databases are spread over more than 300 km, and no vote is trusted on its own.
 - The hop's `asn` differs from `geo["asn"]` (the ASN the database implies). The block was probably resold.
 
 ## Rules pewpath follows

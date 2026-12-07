@@ -63,7 +63,7 @@ Every key is optional.
 | `name` | Reverse DNS name of the router. |
 | `asn` | Origin AS number of the address. |
 | `rtt` | Round-trip time in milliseconds. Needed for the [round-trip checks](#round-trip-time-checks). |
-| `geo` | Your GeoIP fix: `lat`, `lon`, `radius` (km), `cc`, `city`. A fix without `city`, or with a radius of 500 km or more, counts as country-level. |
+| `geo` | Your GeoIP fix: `lat`, `lon`, `radius` (km), `cc`, `city`. A fix without `city`, or with a radius of 500 km or more, counts as country-level. Add `geo_votes` to give several sources' fixes, each optionally with a `weight`: [the entries](api.md#geo_votes-entries). |
 | `ix` | Set this when the address is on an exchange's peering LAN: a dict with the exchange's `name`, `city` and `country`. |
 
 ### The result
