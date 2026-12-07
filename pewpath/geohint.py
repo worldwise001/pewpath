@@ -1,7 +1,7 @@
 """Location hints for IPs that GeoIP can't place precisely (stdlib only).
 
 Router and server hostnames usually carry a location: IATA airport codes (lax1, fra3,
-ord-2) and, ICAO codes (kord, cyyz, egll), CLLI city codes used by North American carriers (sttlwa01, chcgil, nycmny), or
+ord-2), ICAO codes (kord, cyyz, egll), CLLI city codes used by North American carriers (sttlwa01, chcgil, nycmny), or
 a plain city name (toronto, frankfurt). This module turns a reverse-DNS name into a
 city with coordinates, and checks the guess against the country we already believe the
 IP is in, so short codes inside ordinary words don't send packets to the wrong place.
@@ -141,7 +141,7 @@ PLACES = (
 
 def airport_icao(cc, iata):
     """The ICAO code of an airport from its IATA code, or None. Comes from the OurAirports table (_icao.py,
-    public domain, airports with scheduled service); metro codes such as NYC or CHI are not airports, so have none.
+    public domain, every airport with both an IATA and an ICAO code); metro codes such as NYC or CHI are not airports, so have none.
     cc is accepted for compatibility: IATA codes are unique worldwide."""
     return _icao_table.BY_IATA.get((iata or "").lower())
 

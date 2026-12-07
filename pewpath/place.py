@@ -20,12 +20,15 @@ The order of evidence, strongest first:
   2. the exchange whose peering LAN holds the address
   3. a site, airport or city code in its name
   4. the one site of a single-site network (hints), when GeoIP has no city
-  5. anycast or CDN edge: no place of its own; the PoP that serves the caller when that is known
-  6. the best-placed hop before it, when the GeoIP answer is vague or ruled out
-  7. GeoIP at city level, at low confidence unless a name or several databases confirm it
-  8. unplaced
+  5. the nearest of a network's candidate cities from a `sites` hint (it outranks every GeoIP fix, but not a hint or
+     cloud range the record carries); with no candidate in ping range, the previous hop, else unplaced
+  6. anycast or CDN edge: no place of its own; the PoP that serves the caller when that is known
+  7. the best-placed hop before it, when the GeoIP answer is vague or ruled out
+  8. GeoIP at city level, at low confidence unless a name or several databases confirm it
+  9. unplaced
 Two checks apply throughout: a round trip too short for the distance removes a place, and a database's shrug
-(0,0, a country centroid, Kansas City or mid-US for a big provider) is never a place.
+(0,0, a country centroid, Kansas City or mid-US for a big provider, a big provider's headquarters city from an `hq`
+hint) is never a place.
 
 value keys:
   via        "hint" | "cloud" | "ix" | "name" | "asn" | "pop" | "anycast" | "edge" | "traceroute" | "geoip" | "unplaced",
