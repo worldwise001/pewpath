@@ -23,9 +23,11 @@ class HostnameTest(unittest.TestCase):
     def test_city_glued_to_a_device_role(self):
         self.assertEqual(self.city("pccw_bx1-ashburnbk"), "Ashburn")
         self.assertEqual(self.city("core1.londonbb.example.net"), "London")
-        self.assertEqual(self.city("cr1-chicagoer.example.net"), "Chicago")
+        self.assertEqual(self.city("cr1-chicagocr.example.net"), "Chicago")
         self.assertIsNone(self.city("parisian.example.net"))     # not a city plus a role
         self.assertIsNone(self.city("dallasx.example.net"))
+        for word in ("hamburger", "berliner", "londoner", "frankfurter", "detroiter"):
+            self.assertIsNone(self.city(f"{word}.example.net"), word)   # words, not a city plus a role
 
     def test_bare_codes_need_country(self):
         # "chi-bb2" alone is too weak; with a matching country it's accepted

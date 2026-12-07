@@ -165,7 +165,8 @@ IATA, CLLI, WORDS, BY_CITY, ICAO = (MappingProxyType(d) for d in (_iata_d, _clli
 TOKEN = re.compile(r"[a-z]+")
 
 # device-role letters routers glue onto a city: "ashburnbk" (border/backbone), "chicagocr", "londonbb"
-ROLES = frozenset("bk bb bx br cr er ar gw sw pe ce rt rtr sr ir dr fw lb core edge".split())
+# (not "er": it makes demonyms and words of "berliner", "londoner", "hamburger")
+ROLES = frozenset("bk bb bx br cr ar gw sw pe ce rt rtr sr ir dr fw lb core edge".split())
 
 
 def _glued_city(tok):
