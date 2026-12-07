@@ -91,3 +91,5 @@ Background, to understand why:
 ## License
 
 [MIT](https://github.com/worldwise001/pewpath/blob/main/LICENSE).
+
+If this is useful, you can support the work on [Ko-fi](https://ko-fi.com/worldwise001).
