@@ -163,6 +163,25 @@ class SitesTest(unittest.TestCase):
         self.assertEqual(self.place(h, home=[-73.57, 45.5], rtt=6.0, route=[-73.57, 45.5])["value"]["city"], "Montreal")   # home metro
         self.assertNotEqual(self.place(h, home=home, rtt=13.0, route=home, ip="203.0.113.9")["value"]["city"], "Chicago")
 
+    def test_a_slow_reply_followed_by_quick_ones_is_no_distance(self):
+        h = self.hints()
+        home = [-79.38, 43.65]
+        ottawa = {"lat": 45.42, "lon": -75.7, "radius": 20, "city": "Ottawa", "cc": "CA"}
+
+        def hop(ttl, ip, rtt):
+            return {"ttl": ttl, "ip": ip, "rtt": rtt, "asn": 64500, "name": "", "private": False, "geo": dict(ottawa)}
+
+        def cities(*rtts):
+            hops = [hop(i + 2, f"203.0.113.{i + 7}", r) for i, r in enumerate(rtts)]
+            out = pewpath.place_path(hops, home=home, hints=h)["hops"]
+            return [c["place"]["value"]["city"] for c in out]
+        # 74 ms, then 8 ms and 9 ms: a router cannot be farther than a later hop that answers sooner, so all stay at home
+        self.assertEqual(cities(74.0, 8.0, 9.0), ["Toronto"] * 3)
+        # the same 74 ms with nothing quicker after it is a real distance: it moves out
+        self.assertEqual(cities(74.0, 80.0, 90.0)[0], "Montreal")
+        # and a quick reply never makes an earlier, quicker hop slower
+        self.assertEqual(cities(3.0, 8.0, 74.0)[:2], ["Toronto", "Toronto"])
+
     def test_a_geoip_fix_in_a_candidates_metro_agrees_with_the_site(self):
         h = self.hints()
         # Mississauga is ~25 km from Toronto's centre: inside the metro, so the site is confirmed and labelled Toronto

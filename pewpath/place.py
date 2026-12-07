@@ -244,10 +244,19 @@ def place_path(hops, home=None, hints=None):
     A hop is placed exactly as `place` would place a host with the same evidence. Then the checks that need the
     rest of the path run: two hops cannot be further apart than their reply times allow, and a low-confidence hop
     is raised when a better-placed hop of the same network is near. A place an earlier run rejected is judged
-    again from the original record. home: [lon, lat] of the machine that ran the trace, when really known."""
+    again from the original record. A hop's reply time counts as the least of its own and every later hop's: a slow
+    reply is no distance. home: [lon, lat] of the machine that ran the trace, when really known."""
     h = hints or _hints.default()
     out, records = [], []
-    for given in hops:
+    # a router cannot be farther than a later hop that answers sooner: a slow reply (ICMP rate limiting, a busy control
+    # plane) is an upper bound, not a position. Each hop is judged by the least of its own and every later reply time.
+    effective, soonest = [None] * len(hops), None
+    for i in range(len(hops) - 1, -1, -1):
+        r = hops[i].get("rtt")
+        if isinstance(r, (int, float)) and not isinstance(r, bool):
+            soonest = r if soonest is None else min(soonest, r)
+            effective[i] = soonest
+    for i, given in enumerate(hops):
         c = copy.deepcopy(given)
         if c.get("geo_rejected") and not c.get("geo"):   # an earlier verdict is not evidence: start from the record
             c["geo"] = c.pop("geo_rejected")
@@ -258,6 +267,7 @@ def place_path(hops, home=None, hints=None):
         c.pop("geo_conf", None)
         c.pop("place", None)
         ev = {k: c.get(k) for k in ("geo", "asn", "name", "ix", "rtt", "ip")}
+        ev["rtt"] = effective[i] if effective[i] is not None else ev["rtt"]
         ev["home"] = home
         last = next((x["place"]["value"] for x in reversed(out) if x["place"]["value"]["at"]), None)
         ev["prev"] = last["at"] if last else None
