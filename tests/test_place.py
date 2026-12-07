@@ -367,3 +367,28 @@ class NeverRaisesTest(unittest.TestCase):
                 self.assertTrue(pewpath.place(dict(hop, home=TORONTO))["how"])
                 pewpath.place_path([hop], home=TORONTO)
                 pewpath.place_path([hop, dict(hop, ttl=2)], home=None)
+
+
+class MicrosoftBackboneTest(unittest.TestCase):
+    """Halifax, an unnamed-by-GeoIP Cork, London: the Microsoft headquarters fix must not place a backbone router."""
+    HOME = [-79.38, 43.65]
+
+    @staticmethod
+    def hop(ttl, name, rtt, ip, geo=None):
+        return {"ttl": ttl, "name": name, "ip": ip, "asn": 8075, "rtt": rtt, "geo": geo or {}}
+
+    def path(self, cork_name):
+        redmond = {"lat": 47.67, "lon": -122.12, "city": "Redmond", "cc": "US", "loc_src": "geoip"}
+        hops = [self.hop(13, "be3.owr02.yhz30.ntwk.msn.net", 84.0, "203.0.113.1"),
+                self.hop(14, cork_name, 83.7, "203.0.113.2", redmond),
+                self.hop(17, "be7.owr02.lon24.ntwk.msn.net", 85.0, "203.0.113.3")]
+        return pewpath.place_path(hops, home=self.HOME)["hops"]
+
+    def test_the_site_code_places_the_hop_in_cork(self):
+        v = self.path("be2.ibr01.ork30.ntwk.msn.net")[1]["place"]["value"]
+        self.assertEqual((v["via"], v["city"], v["cc"]), ("name", "Cork", "IE"))
+
+    def test_an_unknown_site_code_is_never_the_geoip_headquarters(self):
+        v = self.path("be2.ibr01.zzz30.ntwk.msn.net")[1]["place"]["value"]
+        self.assertNotEqual(v.get("city"), "Redmond")
+        self.assertIsNone(v["at"])
