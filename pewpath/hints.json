@@ -38,6 +38,15 @@
     "393225": {"city": "Ashburn", "cc": "US", "name": "ARIN (IAD site)"},
     "394018": {"city": "Seattle", "cc": "US", "name": "ARIN (SEA site)"}
   },
+  "sites": [
+    {
+      "note": "Bell Canada interconnect cities: AS577, AS6539 and Bell's ARIN blocks (64.228.0.0/14, 142.112.0.0/12; ARIN RDAP, Bell Canada, 160 Elgin Street Ottawa, retrieved 2026-12-06) have no site codes in router names and GeoIP gives the registrant's Ottawa. Candidates are only the cities where PeeringDB (retrieved 2026-12-06) lists Bell: AS577 net 1550 facilities Equinix Ashburn, Equinix Chicago, Equinix NY9 New York, Digital Realty SEA10 Seattle; AS6539 net 226 facility Cologix MTL11 Montreal. No Canadian metro besides Montreal is listed there, so none is assumed",
+      "asn": [577, 6539],
+      "prefix": ["64.228.0.0/14", "142.112.0.0/12"],
+      "cities": [{"city": "Montreal", "cc": "CA"}, {"city": "Ashburn", "cc": "US"}, {"city": "Chicago", "cc": "US"},
+                 {"city": "New York", "cc": "US"}, {"city": "Seattle", "cc": "US"}]
+    }
+  ],
   "hostname": [
     {
       "note": "GitHub load balancers: lb-<address with dashes>-<airport>.github.com (lb-140-82-113-4-iad)",

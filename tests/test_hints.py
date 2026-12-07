@@ -170,3 +170,27 @@ class SitesTest(unittest.TestCase):
         h = Hints()
         h.merge({"sites": [{"asn": ["x"], "cities": ["Nowhere"]}, {"cities": ["Toronto"]}, {"prefix": ["nope"], "asn": [1], "cities": ["Toronto"]}]})
         self.assertEqual(len(h.errors), 5)
+
+    def test_the_shipped_bell_rule_beats_a_trusted_live_ottawa_vote(self):
+        h = pewpath.load()
+        rule = h.sites_for(577, None)
+        self.assertEqual(sorted(p["city"] for p in rule["places"]), ["Ashburn", "Chicago", "Montreal", "New York", "Seattle"])
+        self.assertIs(h.sites_for(6539, None), rule)
+        self.assertIs(h.sites_for(None, "142.113.0.1"), rule)
+        self.assertIs(h.sites_for(None, "64.231.9.9"), rule)
+        self.assertIsNone(h.sites_for(64500, "203.0.113.7"))
+        vote = {"source": "Live", "kind": "live", "age": 60, "weight": 1.9, "lat": 45.34, "lon": -75.58, "radius": 25,
+                "city": "Ottawa", "chosen": True}
+        old = {"source": "File", "kind": "file", "age": 36000000, "weight": 0.1, "lat": 43.63, "lon": -79.37}
+        geo = {"lat": 45.34, "lon": -75.58, "radius": 25, "city": "Ottawa", "cc": "CA", "geo_votes": [vote, old]}
+        toronto = [-79.38, 43.65]
+        # 4.6 ms from Toronto: Montreal (504 km) is out of range, and the registry's Ottawa is no fallback
+        for ev in (dict(asn=577), dict(ip="142.113.0.2"), dict(ip="64.231.9.10", asn=64999)):
+            f = pewpath.place(dict(ev, geo=geo, home=toronto, rtt=4.6, route=toronto), hints=h)
+            self.assertEqual((f["value"]["via"], f["value"]["at"], f["confidence"]), ("traceroute", toronto, "low"))
+            self.assertEqual(f["how"][0], h.sites[0]["note"] + ": no known site within ping range")
+            gone = pewpath.place(dict(ev, geo=geo, home=toronto, rtt=4.6), hints=h)
+            self.assertTrue(gone["value"]["unplaced"])
+        # a candidate within range and nearest the path wins: 90 ms from Toronto, previous hop in Chicago
+        f = pewpath.place({"asn": 577, "geo": geo, "home": toronto, "rtt": 90.0, "route": [-87.6, 41.9]}, hints=h)
+        self.assertEqual((f["value"]["city"], f["value"]["via"]), ("Chicago", "asn"))
