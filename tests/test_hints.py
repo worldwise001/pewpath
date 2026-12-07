@@ -116,7 +116,7 @@ class SitesTest(unittest.TestCase):
 
     def place(self, h, **ev):
         ottawa = {"lat": 45.42, "lon": -75.7, "radius": 20, "city": "Ottawa", "cc": "CA"}
-        return pewpath.place(dict({"ip": "203.0.113.7", "geo": ottawa}, **ev), hints=h)
+        return pewpath.place(dict({"ip": "203.0.113.7", "asn": 64500, "geo": ottawa}, **ev), hints=h)
 
     def test_nearest_to_the_previous_hop(self):
         h = self.hints()
@@ -278,6 +278,34 @@ class SitesTest(unittest.TestCase):
             self.assertEqual((f["value"]["via"], f["value"]["city"]), ("name", city), name)
         # a different token is not guessed at
         self.assertNotEqual(pewpath.place({"name": "bx3-nowherexx.example.net", "ip": "203.0.113.9"}, hints=h)["value"]["via"], "name")
+
+    def test_an_unannounced_address_is_a_probable_metro_that_follows_the_stretch_and_never_leads_it(self):
+        h = self.hints()
+        home = [-79.38, 43.65]
+        unannounced = {"ip": "203.0.113.7", "geo": {"lat": 45.42, "lon": -75.7, "radius": 20, "city": "Ottawa", "cc": "CA"}}
+        f = pewpath.place(dict(unannounced, home=home, rtt=40.0, prev=home), hints=h)   # a slow reply does not lead it out
+        v = f["value"]
+        self.assertEqual((v["via"], v["city"], f["confidence"], v["probable"], v["radius_km"]), ("asn", "Toronto", "low", True, 40.0))
+        self.assertIn("probable Toronto metro area (unannounced address), not a precise location", f["how"][0])
+        # its own GeoIP fix, even one inside a candidate's metro, neither overrides nor sharpens the place
+        fix = {"lat": 43.59, "lon": -79.64, "radius": 5, "city": "Mississauga", "cc": "CA"}
+        g = pewpath.place(dict(unannounced, geo=fix, home=home, rtt=5.0, prev=home), hints=h)["value"]
+        self.assertEqual((g["city"], g["at"], g["probable"]), ("Toronto", [-79.38, 43.65], True))
+        # it follows a path that a firm or announced hop already moved out
+        away = pewpath.place(dict(unannounced, home=home, rtt=12.0, prev=[-73.57, 45.5]), hints=h)["value"]
+        self.assertEqual((away["city"], away["probable"]), ("Montreal", True))
+        # an announced address (AS64500) keeps the better trust: no probable flag, and a far reply time does move it
+        a = self.place(h, home=home, rtt=40.0, prev=home)["value"]
+        self.assertEqual((a["city"], a["probable"], a["radius_km"]), ("Montreal", False, None))
+
+    def test_unannounced_hops_alone_never_move_a_path_out_of_the_home_metro(self):
+        h = self.hints()
+        hops = [{"ttl": i + 2, "ip": f"203.0.113.{i + 7}", "rtt": r, "name": "", "private": False,
+                 "geo": {"lat": 45.42, "lon": -75.7, "radius": 20, "city": "Ottawa", "cc": "CA"}}
+                for i, r in enumerate([6.0, 25.0, 60.0, 90.0])]
+        out = pewpath.place_path(hops, home=[-79.38, 43.65], hints=h)["hops"]
+        self.assertEqual([c["place"]["value"]["city"] for c in out], ["Toronto"] * 4)
+        self.assertTrue(all(c["place"]["value"]["probable"] for c in out))
 
     def test_a_geoip_fix_in_a_candidates_metro_agrees_with_the_site(self):
         h = self.hints()

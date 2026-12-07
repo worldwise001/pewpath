@@ -40,6 +40,9 @@ value keys:
   approx     [lon, lat] of the vague or rejected point, for a caller that shows unplaced addresses on request
   rejected   the geo record that was not used, when one was thrown out
   rule       the name rule that matched when via is "name" ("IATA code", "CLLI code", "hint: ..."), else None
+  probable   the place is only the probable metro area of an unannounced address (a site rule's choice): radius_km
+             says how far from the point it may be. Never a precise city
+  radius_km  the metro scale of a probable place, else None
 """
 import copy
 
@@ -59,7 +62,7 @@ def place(evidence, hints=None):
 def _fact(via, at, conf, how, **more):
     v = {"via": via, "at": at, "city": None, "cc": None, "pop": None, "anycast": False, "edge": False,
          "unplaced": at is None and via == "unplaced", "ping_bad": False, "coarse": via == "unplaced",
-         "approx": None, "rejected": None, "rule": None}
+         "approx": None, "rejected": None, "rule": None, "probable": False, "radius_km": None}
     v.update(more)
     return {"value": v, "confidence": conf, "how": how}
 
@@ -97,10 +100,11 @@ def _place(e, h):
                 return _fact("traceroute", list(prev), "low", [said, "placed at best prior hop"]), hop
             return _fact("unplaced", None, "low", [said, "country only: not drawn"], cc=(g or {}).get("cc"), coarse=True), hop
     if chosen:
-        via, at, city, cc, conf, said, rule = chosen
-        radius = g.get("radius") if g and via != "asn" else 100
+        via, at, city, cc, conf, said, rule, *more = chosen
+        extra = more[0] if more else {}
+        radius = g.get("radius") if g and via != "asn" else extra.get("radius_km", 100)
         if not (home and placement.ping_rules_out(home, at, rtt, radius)):
-            return _fact(via, at, conf, [said], city=city, cc=cc, rule=rule), hop
+            return _fact(via, at, conf, [said], city=city, cc=cc, rule=rule, **extra), hop
         how = [said, f"{rtt:g} ms ping rules that out"]
         gone = g if via != "asn" else dict(g or {}, lat=at[1], lon=at[0], city=city, cc=cc)
         if route:
@@ -182,6 +186,20 @@ def _from_sites(e, g, h, home, rtt):
 
     def dist(a, p):
         return placement.distance_km(a, [p["lon"], p["lat"]])
+    if not e.get("asn"):
+        # An unannounced address (some of Bell's ARIN blocks): its GeoIP is where the block is registered, not where the
+        # router is. It follows the stretch (the metro the path is already in, else the home metro) and never leads it out;
+        # only a firm hop or an announced router with a clear reply time moves the path farther.
+        def probable(p):
+            return ("asn", [p["lon"], p["lat"]], p["city"], p["cc"], "low",
+                    f"{rule['note']}: probable {p['city']} metro area (unannounced address), not a precise location", None,
+                    {"probable": True, "radius_km": p["metro_km"]})
+        stay = [p for p in fits if prev and dist(prev, p) <= p["metro_km"]]
+        if stay:
+            return probable(min(stay, key=lambda p: dist(prev, p)))
+        homes = [p for p in fits if home and dist(home, p) <= p["metro_km"]]
+        if homes:
+            return probable(min(homes, key=lambda p: dist(home, p)))
     if e.get("site_force"):   # place_path found no clear step farther out for this hop: it stays where the stretch is
         held = [p for p in rule["places"] if dist(e["site_force"], p) <= p["metro_km"]]
         if held:
@@ -367,7 +385,8 @@ def _place_hops(hops, home, h, forced):
                 c["geo_rejected"], c["geo"], c["geo_src"] = c["geo"], None, "rtt"
                 c.pop("geo_conf", None)
             elif v["via"] == "asn" and v["at"]:   # the network's one site: the hop is there, so the path draws it there
-                c["geo"] = dict(c.get("geo") or {}, lat=v["at"][1], lon=v["at"][0], radius=100, city=v["city"], cc=v["cc"], loc_src="asn")
+                c["geo"] = dict(c.get("geo") or {}, lat=v["at"][1], lon=v["at"][0], radius=v["radius_km"] or 100,
+                            city=v["city"], cc=v["cc"], loc_src="asn")
                 c["geo_src"] = "geoip"
                 c.pop("geo_rejected", None)
             elif v["anycast"] and v["at"] is None and c.get("geo"):

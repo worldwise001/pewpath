@@ -72,6 +72,8 @@ A `sites` rule says that GeoIP is no guide for this network, such as a registry 
 
 A chosen site has `via` `"asn"`, confidence `"low"` and a `how` such as `Example Telecom: nearest of 3 sites to previous hop (Montreal)` (`to home` when `home` chose). When no site is chosen, `how` starts with `Example Telecom: no known site within ping range` (then `placed at best prior hop`) or `Example Telecom: no path to choose a site by` (then `country only: not drawn`). `place` reads the evidence key `ip` for `prefix` rules; `place_path` passes each hop's `ip`.
 
+An address with no ASN (an unannounced block, such as some of Bell's ARIN blocks) gets the lowest trust: its GeoIP is where the block is registered, not where the router is, so its own fix never overrides or sharpens the choice. It follows the stretch (the metro the path is already in, else the home metro) and never moves the path farther out itself. The place has `confidence` `"low"`, `probable` true and `radius_km` set to the metro scale, and `how` reads `...: probable Toronto metro area (unannounced address), not a precise location`. Announced addresses (an ASN) keep the rules above.
+
 A rule appears in `Hints.sites`, a tuple. `Hints.sites_for(asn, ip)` returns the first rule that covers an ASN or an address, or `None`. When two files list rules, the first match in file order wins, packaged rules first. The packaged file has one rule, for Bell Canada (AS577 and AS6539 and Bell's ARIN blocks), with only the interconnect cities that PeeringDB lists for those networks: Toronto (added because Bell router names carry Toronto site codes, though PeeringDB lists no Toronto facility), Montreal, Ashburn, Chicago, New York and Seattle.
 
 ## `provider`, `mobile` and `ptr`
