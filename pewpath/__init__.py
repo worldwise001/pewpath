@@ -9,7 +9,7 @@ from .hints import Hints, load
 from .hops import annotate_shared_ixs
 from .place import place, place_path
 
-__version__ = "0.4.3"
+__version__ = "0.5.0"
 __all__ = [
     "Hints",
     "__version__",
